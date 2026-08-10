@@ -47,7 +47,7 @@ func main() {
 	width := 1280
 	height := 960
 
-	fb := render.NewFramebuffer(320, 240)
+	fb := render.NewFramebuffer(640, 480)
 
 	game := Game{
 		Framebuffer: fb,
