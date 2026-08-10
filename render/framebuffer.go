@@ -3,16 +3,16 @@ package render
 import "math"
 
 type Framebuffer struct {
-    Width, Height int
-    Pixels        []byte // RGBA, len = Width*Height*4
+	Width, Height int
+	Pixels        []byte // RGBA, len = Width*Height*4
 }
 
 func NewFramebuffer(width, height int) *Framebuffer {
-    return &Framebuffer{
-        Width:  width,
-        Height: height,
-        Pixels: make([]byte, width*height*4),
-    }
+	return &Framebuffer{
+		Width:  width,
+		Height: height,
+		Pixels: make([]byte, width*height*4),
+	}
 }
 
 func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
@@ -28,9 +28,10 @@ func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
 }
 
 func (f *Framebuffer) Clear() {
-	f.Pixels = make([]byte, f.Width * f.Height * 4)
+	f.Pixels = make([]byte, f.Width*f.Height*4)
 }
 
+// Bresenham Algorithim
 func (f *Framebuffer) DrawLine(x0, y0, x1, y1 int, r, g, b uint8) {
 	dx := math.Abs(float64(x1 - x0))
 	sx := -1
@@ -69,6 +70,7 @@ func (f *Framebuffer) DrawLine(x0, y0, x1, y1 int, r, g, b uint8) {
 	}
 }
 
+// Uses Barycentric Coordinates
 func (f *Framebuffer) DrawTriangle() {
 	// TODO
 }

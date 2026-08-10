@@ -11,9 +11,9 @@ import (
 )
 
 type Game struct {
-	TPS int
+	TPS         int
 	Framebuffer *render.Framebuffer
-	Viewport render.Viewport
+	Viewport    render.Viewport
 
 	angle float64
 }
@@ -91,7 +91,7 @@ func main() {
 
 	game := Game{
 		Framebuffer: fb,
-		Viewport: vp,
+		Viewport:    vp,
 	}
 
 	ebiten.SetWindowSize(width, height)
