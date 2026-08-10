@@ -5,11 +5,18 @@ import (
 	"forge.meech.cloud/ameech/esker/scene"
 )
 
-func RenderWireframe(fb *Framebuffer, m *scene.Mesh, mvp geometry.Mat4) {
-	for _, edge := range m.Edges {
-		v1 := m.Vertices[edge[0]]
-		v2 := m.Vertices[edge[1]]
+type Point struct {
+	X, Y int
+}
 
-		fb.DrawLine(int(v1.X), int(v1.Y), int(v2.X), int(v2.Y), 0, 255, 0)
+func RenderWireframe(fb *Framebuffer, vp Viewport, m *scene.Mesh, mvp geometry.Mat4) {
+	for _, edge := range m.Edges {
+		a := mvp.MulVec4(m.Vertices[edge[0]].Point())
+		b := mvp.MulVec4(m.Vertices[edge[1]].Point())
+
+		ax, ay := vp.ToScreen(a.Vec3())
+		bx, by := vp.ToScreen(b.Vec3())
+
+		fb.DrawLine(ax, ay, bx, by, 0, 255, 0)
 	}
 }
