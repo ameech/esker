@@ -22,5 +22,5 @@ func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
 }
 
 func (f *Framebuffer) Clear() {
-	f.Pixels = make([]byte, f.Width*f.Height*4)
+	f.Pixels = make([]byte, f.Width * f.Height * 4)
 }
