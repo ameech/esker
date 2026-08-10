@@ -32,7 +32,7 @@ Each milestone puts something on screen.
 - [x] Project setup, Ebitengine window
 - [x] Owned framebuffer — byte slice, `SetPixel`, blit once per frame
 - [x] Clear to color, plot a pixel, pin down coordinate system orientation
-- [ ] Line drawing (Bresenham)
+- [x] Line drawing (Bresenham)
 
 ### The pipeline — wireframe
 
