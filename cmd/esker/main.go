@@ -3,7 +3,9 @@ package main
 import (
 	"log"
 
+	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/render"
+	"forge.meech.cloud/ameech/esker/scene"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -18,19 +20,22 @@ func (g *Game) Update() error {
 	// Run pipeline
 
 	// Write pixels to Framebuffer.Pixels
-	// g.Framebuffer.SetPixel(0, 0, 0, 255, 0)
+	m := &scene.Mesh{
+		Vertices: []geometry.Vec3{
+			{X: 20, Y: 20, Z: 0},
+			{X: 20, Y: 40, Z: 0},
+			{X: 40, Y: 40, Z: 0},
+			{X: 40, Y: 20, Z: 0},
+		},
+		Edges: [][2]int{
+			{0, 1},
+			{1, 2},
+			{2, 3},
+			{3, 0},
+		},
+	}
 
-	// Vertical
-	g.Framebuffer.DrawLine(g.Framebuffer.Width / 2, 0, g.Framebuffer.Width / 2, g.Framebuffer.Height, 0, 255, 0)
-
-	// Horizontal
-	g.Framebuffer.DrawLine(0, g.Framebuffer.Height / 2, g.Framebuffer.Width, g.Framebuffer.Height / 2, 0, 255, 0)
-
-	// Left to right diagonal
-	g.Framebuffer.DrawLine(0, 0, g.Framebuffer.Width, g.Framebuffer.Height, 0, 255, 0)
-
-	// Right to left diagonal
-	g.Framebuffer.DrawLine(0, g.Framebuffer.Height, g.Framebuffer.Width, 0, 0, 255, 0)
+	render.RenderWireframe(g.Framebuffer, m, geometry.Identity4())
 
 	return nil
 }
