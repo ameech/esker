@@ -29,7 +29,7 @@ Each milestone puts something on screen.
 
 ### Getting pixels
 
-- [ ] Project setup, Ebitengine window
+- [x] Project setup, Ebitengine window
 - [ ] Owned framebuffer — byte slice, `SetPixel`, blit once per frame
 - [ ] Clear to color, plot a pixel, pin down coordinate system orientation
 - [ ] Line drawing (Bresenham)
