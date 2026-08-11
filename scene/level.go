@@ -24,6 +24,8 @@ const (
 // quakeScale converts Quake units to meters (Quake is roughly 32 units/meter).
 const quakeScale = 32
 
+const skin = 0.01
+
 type Plane struct {
 	Normal geometry.Vec3
 	D      float64
@@ -58,6 +60,9 @@ func (l *Level) GenerateColliders() {
 }
 
 func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool) {
+	// Not sure if this does anything
+	r := radius + skin
+
     grounded := false
     for range 4 {
         for _, c := range l.Colliders {
@@ -71,16 +76,17 @@ func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool)
                 }
             }
 
-            if maxDist > radius {
+            if maxDist > r {
                 continue // outside this brush entirely
             }
 
-            pos = pos.Add(best.Normal.MulScalar(radius - maxDist))
+            pos = pos.Add(best.Normal.MulScalar(r - maxDist))
             if best.Normal.Y > 0.7 {
                 grounded = true
             }
         }
     }
+
     return pos, grounded
 }
 

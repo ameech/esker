@@ -78,8 +78,6 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
-	// roomMesh := scene.NewRoom(6, 6, 6)
-
 	parsedMap, err := parsing.ParseMapFile("fixtures/maps/jrbase1.map")
 	if err != nil {
 		log.Fatal(err)

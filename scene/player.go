@@ -26,6 +26,21 @@ type Player struct {
 
 func (p *Player) Update(level *Level) {
 	p.UpdateLook()
+
+ // p.UpdateLook()
+
+ //    dir := p.inputDir()          // returns direction, doesn't move
+    p.handleJump()
+
+ //    if !p.Grounded {
+ //        p.Velocity.Y -= gravity
+ //    }
+
+ //    p.moveHorizontal(level, dir.MulScalar(moveSpeed))
+ //    p.moveVertical(level, geometry.Vec3{Y: p.Velocity.Y})
+
+ //    p.Camera.Position = p.Position.Add(geometry.Vec3{Y: eyeHeight})
+
 	p.Move()
 
 	if !p.Grounded {
@@ -48,6 +63,13 @@ func (p *Player) UpdateLook() {
     p.Rotation.Y -= float64(dx) * mouseSensitivity
     p.Camera.Pitch(float64(dy) * mouseSensitivity)
     p.Camera.Rotation.Y = p.Rotation.Y
+}
+
+func (p *Player) handleJump() {
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) && p.Grounded {
+		p.Velocity.Y = jumpImpulse
+		p.Grounded = false
+	}
 }
 
 func (p *Player) Move() {
@@ -76,11 +98,6 @@ func (p *Player) Move() {
 
 	if dir.Length() > 0 {
     	p.Position = p.Position.Add(dir.Normalize().MulScalar(moveSpeed))
-	}
-
-	if inpututil.IsKeyJustPressed(ebiten.KeySpace) && p.Grounded {
-		p.Velocity.Y = jumpImpulse
-		p.Grounded = false
 	}
 }
 
