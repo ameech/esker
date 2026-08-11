@@ -57,12 +57,12 @@ Each milestone puts something on screen.
 - [x] Triangle rasterization, flat-shaded
 - [x] Backface culling
 - [x] Depth buffer
-- [ ] Near-plane clipping
+- [x] Near-plane clipping
 - [x] **Milestone: solid cube that correctly occludes itself**
 
 ### Surfaces
 
-- [ ] Mesh loading from file -- kind of done
+- [x] Mesh loading from file -- kind of done
 - [ ] Affine texture mapping — done wrong deliberately, to see the warping
 - [ ] Perspective-correct texture mapping
 - [x] Static lighting — face normals, dot product against a light direction
