@@ -21,3 +21,11 @@ func (v Vec4) Vec3() Vec3 {
 		Z: v.Z,
 	}
 }
+
+func (v Vec4) Vec3Dir() Vec3 {{
+	return Vec3{
+		X: v.X,
+		Y: v.Y,
+		Z: v.Z,
+	}
+}}

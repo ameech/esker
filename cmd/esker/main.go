@@ -26,13 +26,26 @@ func (g *Game) Update() error {
 
 	g.Camera.Update()
 
+	light := geometry.Vec3{
+		X: 0,
+		Y: -1,
+		Z: -1,
+	}
+
 	vp := geometry.Perspective(1.73).
 		MulMat4(g.Camera.ViewMatrix())
 
 	for i := range g.nodes {
 		mvp := vp.MulMat4(g.nodes[i].ModelMatrix())
 
-		render.RenderMesh(g.Framebuffer, g.Viewport, g.nodes[i].Mesh, mvp)
+		render.RenderMesh(
+			g.Framebuffer,
+			g.Viewport,
+			g.nodes[i].Mesh,
+			g.nodes[i].ModelMatrix(),
+			mvp,
+			light,
+		)
 	}
 
 	return nil

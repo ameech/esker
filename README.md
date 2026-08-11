@@ -40,14 +40,14 @@ Each milestone puts something on screen.
 - [x] Hardcoded cube: 8 vertices, 12 edges
 - [x] Model → world → view → screen, drawing after each stage
 - [x] Perspective projection
-- [ ] Free-look camera (WASD + mouse)
-- [ ] **Milestone: fly around a wireframe cube**
+- [x] Free-look camera (WASD + mouse)
+- [x] **Milestone: fly around a wireframe cube**
 
 ### Filled geometry
 
-- [ ] Triangle rasterization, flat-shaded
-- [ ] Backface culling
-- [ ] Depth buffer
+- [x] Triangle rasterization, flat-shaded
+- [x] Backface culling
+- [x] Depth buffer
 - [ ] Near-plane clipping
 - [ ] **Milestone: solid cube that correctly occludes itself**
 
