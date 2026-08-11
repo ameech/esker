@@ -21,9 +21,13 @@ func NewViewport(fb *Framebuffer, halfExtent float64) Viewport {
 	}
 }
 
-func (vp Viewport) ToScreen(v geometry.Vec3) (int, int) {
-	sx := float64(vp.Width)/2 + v.X*vp.Scale
-	sy := float64(vp.Height)/2 - v.Y*vp.Scale
+func (vp Viewport) ToScreen(v geometry.Vec4) (int, int, float64) {
+    invW := 1 / v.W
+    ndcX := v.X * invW
+    ndcY := v.Y * invW
 
-	return int(sx), int(sy)
+    sx := float64(vp.Width)/2 + ndcX*vp.Scale
+    sy := float64(vp.Height)/2 - ndcY*vp.Scale
+
+    return int(sx), int(sy), invW
 }

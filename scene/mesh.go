@@ -12,7 +12,7 @@ import (
 
 type Mesh struct {
 	Vertices []geometry.Vec3
-	Edges    [][3]int
+	Faces    [][3]int
 }
 
 func CreateMeshFromObj(filename string) Mesh {
@@ -25,7 +25,7 @@ func CreateMeshFromObj(filename string) Mesh {
 	scanner := bufio.NewScanner(file)
 
 	var vertices []geometry.Vec3
-	var edges [][3]int
+	var faces [][3]int
 	for scanner.Scan() {
 		line := scanner.Text()
 
@@ -41,14 +41,13 @@ func CreateMeshFromObj(filename string) Mesh {
 		}
 
 		if strings.HasPrefix(line, "f") {
-			var edge [3]int
-			// Skipping Z for now -- actually these are faces, triangles to be exact
-			_, err := fmt.Sscanf(line, "f %d %d %d", &edge[0], &edge[1], &edge[2])
+			var face [3]int
+			_, err := fmt.Sscanf(line, "f %d %d %d", &face[0], &face[1], &face[2])
 			if err != nil {
 				log.Fatalf("error during file scanning: %s", err)
 			}
 
-			edges = append(edges, [3]int{edge[0]-1, edge[1]-1, edge[2]-1})
+			faces = append(faces, [3]int{face[0]-1, face[1]-1, face[2]-1})
 		}
 	}
 
@@ -58,6 +57,6 @@ func CreateMeshFromObj(filename string) Mesh {
 
 	return Mesh{
 		Vertices: vertices,
-		Edges: edges,
+		Faces: faces,
 	}
 }

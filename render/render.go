@@ -9,18 +9,23 @@ type Point struct {
 	X, Y int
 }
 
-func RenderWireframe(fb *Framebuffer, vp Viewport, m *scene.Mesh, mvp geometry.Mat4) {
-	for _, edge := range m.Edges {
-		a := mvp.MulVec4(m.Vertices[edge[0]].Point())
-		b := mvp.MulVec4(m.Vertices[edge[1]].Point())
-		c := mvp.MulVec4(m.Vertices[edge[2]].Point())
+func RenderMesh(fb *Framebuffer, vp Viewport, m *scene.Mesh, mvp geometry.Mat4) {
+	for i, face := range m.Faces {
+		a := mvp.MulVec4(m.Vertices[face[0]].Point())
+		b := mvp.MulVec4(m.Vertices[face[1]].Point())
+		c := mvp.MulVec4(m.Vertices[face[2]].Point())
 
-		ax, ay := vp.ToScreen(a.Vec3())
-		bx, by := vp.ToScreen(b.Vec3())
-		cx, cy := vp.ToScreen(c.Vec3())
+		ax, ay, az := vp.ToScreen(a)
+		bx, by, bz := vp.ToScreen(b)
+		cx, cy, cz := vp.ToScreen(c)
 
-		// fb.DrawLine(ax, ay, bx, by, 0, 255, 0)
-		// fb.DrawWireTriangle(ax, ay, bx, by, cx, cy, 0, 255, 0)
-		fb.DrawTriangle(ax, ay, bx, by, cx, cy, 0, 255, 0)
+		fcr, fcg, fcb := faceColor(i)
+
+		fb.DrawTriangle(ax, ay, az, bx, by, bz, cx, cy, cz, fcr, fcg, fcb)
 	}
+}
+
+func faceColor(i int) (uint8, uint8, uint8) {
+    h := uint32(i)*2654435761 // Knuth's multiplicative hash
+    return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
 }

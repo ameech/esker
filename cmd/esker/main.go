@@ -26,21 +26,13 @@ func (g *Game) Update() error {
 	g.Framebuffer.Clear()
 
 	// Run pipeline
+	vp := geometry.Perspective(1.73).MulMat4(geometry.Translate(0, 0, 12))
 
-	for i, m := range g.meshes {
-		matrix := geometry.
-			Perspective(1.73).
-			MulMat4(geometry.Translate(float64(i) * 0.5, float64(i) * 0.5, 5))
+	for i := range g.meshes {
+		mvp := vp.MulMat4(geometry.RotationY(g.angle))
 
-		render.RenderWireframe(g.Framebuffer, g.Viewport, &m, matrix)
+		render.RenderMesh(g.Framebuffer, g.Viewport, &g.meshes[i], mvp)
 	}
-
-	// Write pixels to Framebuffer.Pixels
-	// cubeMatrix := geometry.
-		// Perspective(1.73).
-		// MulMat4(geometry.Translate(math.Cos(g.angle), math.Sin(g.angle), 4)).
-		// MulMat4(geometry.Translate(0, 0, 6))
-		// MulMat4(geometry.RotationY(g.angle))
 
 	return nil
 }
@@ -65,8 +57,7 @@ func main() {
 		Framebuffer: fb,
 		Viewport:    vp,
 		meshes: []scene.Mesh{
-			scene.CreateMeshFromObj("fixtures/meshes/triangle.obj"),
-			scene.CreateMeshFromObj("fixtures/meshes/triangle2.obj"),
+			scene.CreateMeshFromObj("fixtures/meshes/teapot.obj"),
 		},
 	}
 
