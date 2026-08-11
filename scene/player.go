@@ -11,7 +11,7 @@ const (
 	moveSpeed = 0.08
 	mouseSensitivity = 0.002
 	gravity = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
-	jumpImpulse = 0.15
+	jumpImpulse = 0.20
 )
 
 type Player struct {

@@ -76,7 +76,7 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
-	roomMesh := scene.NewRoom(6, 3, 8)
+	roomMesh := scene.NewRoom(6, 6, 6)
 
 	level := scene.Level{
 		Nodes: []scene.Node{
