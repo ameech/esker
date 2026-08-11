@@ -16,7 +16,7 @@ type Game struct {
 	TPS         int
 	Framebuffer *render.Framebuffer
 	Viewport    render.Viewport
-	Camera scene.Camera
+	Player scene.Player
 
 	nodes []scene.Node
 	lightAngle float64
@@ -27,19 +27,16 @@ func (g *Game) Update() error {
 
 	g.lightAngle += 0.02
 	light := geometry.Vec3{
-	//     X: math.Sin(g.lightAngle),
-	//     Y: -0.5,
-	//     Z: math.Cos(g.lightAngle),
 	    X: 0.3,
 	    Y: -1,
 	    Z: 0.2,
 	}.Normalize()
 
-	g.Camera.Update()
+	g.Player.Update()
 
 	vp := geometry.
-		Perspective(g.Camera.Perspective).
-		MulMat4(g.Camera.ViewMatrix())
+	    Perspective(g.Player.Camera.Perspective).
+	    MulMat4(g.Player.Camera.ViewMatrix())
 
 	for i := range g.nodes {
 		mvp := vp.MulMat4(g.nodes[i].ModelMatrix())
@@ -85,12 +82,12 @@ func main() {
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
-		Camera: scene.Camera{
-			Perspective: 1.73,
-			Sensitivity: 0.002,
+		Player: scene.Player{
 			Node: scene.Node{
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 1},
-				Rotation: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+			},
+			Camera: &scene.Camera{
+				Perspective: 1.73,
 			},
 		},
 		nodes: []scene.Node{
