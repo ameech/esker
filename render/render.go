@@ -30,19 +30,22 @@ func RenderMesh(
 		intensity := max(0, n.Dot(light.Negate()))
 
 		shade := func(c uint8) uint8 {
-			return uint8(float64(c) * (0.15 + 0.85 * intensity))
+			return uint8(float64(c) * (0.8 + 0.85 * intensity))
 		}
 
 		a := mvp.MulVec4(v0.Point())
 		b := mvp.MulVec4(v1.Point())
 		c := mvp.MulVec4(v2.Point())
 
+		fcr, fcg, fcb := faceColor(i)
+		if len(m.Groups) > 0 {
+			fcr, fcg, fcb = faceColor(m.Groups[i])
+		}
+
 		for _, tri := range clipNear(a, b, c, near) {
 			ax, ay, az := vp.ToScreen(tri[0])
 			bx, by, bz := vp.ToScreen(tri[1])
 			cx, cy, cz := vp.ToScreen(tri[2])
-
-			fcr, fcg, fcb := faceColor(i)
 
 			fb.DrawTriangle(ax, ay, az, bx, by, bz, cx, cy, cz, shade(fcr), shade(fcg), shade(fcb))
 		}
@@ -50,9 +53,9 @@ func RenderMesh(
 }
 
 func faceColor(i int) (uint8, uint8, uint8) {
-	return 128, 128, 128
-    // h := uint32(i)*2654435761 // Knuth's multiplicative hash
-    // // return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
+	// return 128, 128, 128
+    h := uint32(i)*2654435761 // Knuth's multiplicative hash
+    return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
     // return uint8(h>>16) | 16, uint8(h>>8) | 16, uint8(h) | 16
 }
 

@@ -13,6 +13,8 @@ down = y-
 forward = z-
 back = z+
 
+1 unit = 1 meter
+
 ## What this is
 
 Every pixel goes through math I derived myself. There is no graphics API doing 3D work here: Ebitengine provides a window and a way to push a buffer of bytes onto the screen, and nothing else. That is the same role DirectDraw played for WinQuake in 1996.

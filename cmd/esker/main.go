@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"math"
 
 	"net/http"
 	_ "net/http/pprof"
@@ -28,9 +27,12 @@ func (g *Game) Update() error {
 
 	g.lightAngle += 0.02
 	light := geometry.Vec3{
-	    X: math.Sin(g.lightAngle),
-	    Y: -0.5,
-	    Z: math.Cos(g.lightAngle),
+	//     X: math.Sin(g.lightAngle),
+	//     Y: -0.5,
+	//     Z: math.Cos(g.lightAngle),
+	    X: 0.3,
+	    Y: -1,
+	    Z: 0.2,
 	}.Normalize()
 
 	g.Camera.Update()
@@ -49,8 +51,7 @@ func (g *Game) Update() error {
 			g.nodes[i].ModelMatrix(),
 			mvp,
 			light,
-			// 0.1,
-			1.0,
+			0.1,
 		)
 	}
 
@@ -78,7 +79,8 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
-	teapotMesh := scene.CreateMeshFromObj("fixtures/meshes/teapot.obj")
+	roomMesh := scene.NewRoom(6, 3, 8)
+
 
 	game := Game{
 		Framebuffer: fb,
@@ -87,15 +89,15 @@ func main() {
 			Perspective: 1.73,
 			Sensitivity: 0.002,
 			Node: scene.Node{
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 5},
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 1},
 				Rotation: geometry.Vec3{X: 0, Y: 0, Z: 0},
 			},
 		},
 		nodes: []scene.Node{
 			{
-				Mesh: &teapotMesh,
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 2},
-				Scale: geometry.Vec3{X: 0.25, Y: 0.25, Z: 0.25},
+				Mesh: &roomMesh,
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
 			},
 		},
 	}

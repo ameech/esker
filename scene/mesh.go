@@ -13,6 +13,7 @@ import (
 type Mesh struct {
 	Vertices []geometry.Vec3
 	Faces    [][3]int
+	Groups   []int
 }
 
 func CreateMeshFromObj(filename string) Mesh {
