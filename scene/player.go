@@ -11,6 +11,7 @@ const (
 	moveSpeed = 0.08
 	mouseSensitivity = 0.002
 	gravity = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
+	jumpImpulse = 0.15
 )
 
 type Player struct {
@@ -78,7 +79,7 @@ func (p *Player) Move() {
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) && p.Grounded {
-		p.Velocity.Y = 0.15
+		p.Velocity.Y = jumpImpulse
 		p.Grounded = false
 	}
 }

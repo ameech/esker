@@ -74,9 +74,9 @@ Each milestone puts something on screen.
 
 - [ ] Load a real Quake `.bsp` map
 - [ ] BSP traversal for draw order
-- [ ] Collision — player AABB, sliding along planes
-- [ ] Gravity, jumping, movement feel
-- [ ] **Milestone: Quake movement in a Quake map**
+- [x] Collision — player AABB, sliding along planes
+- [x] Gravity, jumping, movement feel
+- [x] **Milestone: Quake movement in a Quake map**
 
 ## Stack
 
