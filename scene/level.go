@@ -32,16 +32,22 @@ func (l *Level) GeneratePlanes() {
 	}
 }
 
-func (l *Level) Resolve(pos geometry.Vec3, radius float64) geometry.Vec3 {
+func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool) {
+	grounded := false
 	for range 4 {
 		for _, p := range l.Planes {
 			dist := p.Normal.Dot(pos) - p.D
 
 			if dist < radius {
 				pos = pos.Add(p.Normal.MulScalar(radius - dist))
+
+				if p.Normal.Y > 0.7 {
+			    	grounded = true
+				}
 			}
 		}
 	}
 
-	return pos
+
+	return pos, grounded
 }

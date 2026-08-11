@@ -3,12 +3,14 @@ package scene
 import (
 	"forge.meech.cloud/ameech/esker/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
 const (
 	eyeHeight = 1.71
 	moveSpeed = 0.08
 	mouseSensitivity = 0.002
+	gravity = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
 )
 
 type Player struct {
@@ -18,20 +20,25 @@ type Player struct {
 	Camera *Camera
 	Mouse MouseLook
 	Radius float64
+	Grounded bool
 }
 
 func (p *Player) Update(level *Level) {
 	p.UpdateLook()
-
 	p.Move()
 
+	if !p.Grounded {
+		p.Velocity.Y -= gravity
+	}
+
+	p.Position = p.Position.Add(p.Velocity)
 	p.collide(level)
 
 	p.Camera.Position = p.Position.Add(geometry.Vec3{Y: eyeHeight})
 }
 
 func (p *Player) collide(level *Level) {
-	p.Position = level.Resolve(p.Position, p.Radius)
+	p.Position, p.Grounded = level.Resolve(p.Position, p.Radius)
 }
 
 func (p *Player) UpdateLook() {
@@ -68,6 +75,11 @@ func (p *Player) Move() {
 
 	if dir.Length() > 0 {
     	p.Position = p.Position.Add(dir.Normalize().MulScalar(moveSpeed))
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) && p.Grounded {
+		p.Velocity.Y = 0.15
+		p.Grounded = false
 	}
 }
 
