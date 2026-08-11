@@ -19,10 +19,9 @@ type Camera struct {
 }
 
 func (c *Camera) ViewMatrix() geometry.Mat4 {
-	return geometry.RotationZ(-c.Rotation.Z).
-		MulMat4(geometry.RotationY(-c.Rotation.Y)).
-		MulMat4(geometry.RotationX(-c.Rotation.X)).
-		MulMat4(geometry.Translate(c.Position.Negate()))
+	return geometry.RotationX(-c.Rotation.X).
+        MulMat4(geometry.RotationY(-c.Rotation.Y)).
+        MulMat4(geometry.Translate(c.Position.Negate()))
 }
 
 func (c *Camera) Forward() geometry.Vec3 {

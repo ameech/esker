@@ -92,13 +92,13 @@ func main() {
 		nodes: []scene.Node{
 			{
 				Mesh: &teapotMesh,
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Position: geometry.Vec3{X: 0, Y: -1, Z: 0},
 				Scale: geometry.Vec3{X: 0.25, Y: 0.25, Z: 0.25},
 			},
 		},
 	}
 
-	// ebiten.SetCursorMode(ebiten.CursorModeCaptured)
+	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
 	ebiten.SetWindowSize(width, height)
 	ebiten.SetWindowTitle("esker")
 	ebiten.SetTPS(ticksPerSecond)
