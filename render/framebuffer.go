@@ -20,10 +20,6 @@ func NewFramebuffer(width, height int) *Framebuffer {
 }
 
 func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
-	if x < 0 || x >= f.Width || y < 0 || y >= f.Height {
-		return
-	}
-
 	i := (y*f.Width + x) * 4
 	f.Pixels[i] = r
 	f.Pixels[i+1] = g
@@ -33,6 +29,7 @@ func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
 
 func (f *Framebuffer) Clear() {
 	clear(f.Pixels)
+	// clear(f.DepthBuffer)
 
 	for i := range f.DepthBuffer {
     	f.DepthBuffer[i] = math.Inf(-1)

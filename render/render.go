@@ -27,5 +27,6 @@ func RenderMesh(fb *Framebuffer, vp Viewport, m *scene.Mesh, mvp geometry.Mat4) 
 
 func faceColor(i int) (uint8, uint8, uint8) {
     h := uint32(i)*2654435761 // Knuth's multiplicative hash
-    return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
+    // return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
+    return uint8(h>>16) | 16, uint8(h>>8) | 16, uint8(h) | 16
 }

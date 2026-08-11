@@ -53,9 +53,15 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
+	// var meshes []scene.Mesh
+	// for range 50 {
+	// 	meshes = append(meshes, scene.CreateMeshFromObj("fixtures/meshes/cow.obj"))
+	// }
+
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
+		// meshes: meshes,
 		meshes: []scene.Mesh{
 			scene.CreateMeshFromObj("fixtures/meshes/teapot.obj"),
 		},
