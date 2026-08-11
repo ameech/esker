@@ -1,6 +1,13 @@
 package scene
 
-import "forge.meech.cloud/ameech/esker/geometry"
+import (
+	"fmt"
+	"math"
+	"sort"
+
+	"forge.meech.cloud/ameech/esker/geometry"
+	"forge.meech.cloud/ameech/esker/parsing"
+)
 
 type Plane struct {
 	Normal geometry.Vec3
@@ -50,4 +57,183 @@ func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool)
 
 
 	return pos, grounded
+}
+
+func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
+	var nodes []Node
+	for _, entity := range mf.Entities {
+		for _, brush := range entity.Brushes {
+			mesh, err := BrushToMesh(brush)
+			if err != nil {
+    			return nil, err
+			}
+
+			for i := range mesh.Vertices {
+			    v := mesh.Vertices[i]
+			    mesh.Vertices[i] = geometry.Vec3{
+			        X: v.X / 32,
+			        Y: v.Z / 32,   // Quake Z-up → your Y-up
+			        Z: -v.Y / 32,
+			    }
+			}
+
+			nodes = append(nodes, Node{
+    			Mesh:  mesh,
+       			Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
+			})
+		}
+	}
+
+	level := &Level{ Nodes: nodes }
+	level.GeneratePlanes()
+
+	return level, nil
+}
+
+const brushEpsilon = 1e-5
+
+// BrushToMesh converts a convex brush (an intersection of half-spaces) into
+// renderable triangles.
+//
+// The .map file never stores vertices — only planes. Every corner of the solid
+// is a point where three of those planes meet, so we solve every triple,
+// discard the intersections that fall outside the brush, then reassemble the
+// survivors into faces.
+func BrushToMesh(b parsing.Brush) (*Mesh, error) {
+	if len(b.Faces) < 4 {
+		return nil, fmt.Errorf("brush needs at least 4 faces, got %d", len(b.Faces))
+	}
+
+	// 1. Planes.
+	planes := make([]Plane, len(b.Faces))
+	for i, f := range b.Faces {
+		n := f.P3.Sub(f.P1).Cross(f.P2.Sub(f.P1)).Normalize()
+		planes[i] = Plane{Normal: n, D: n.Dot(f.P1)}
+	}
+
+	// 2 & 3. Every triple of planes meets at a point; keep the ones that are
+	// inside (or on) all the others.
+	type corner struct {
+		pos   geometry.Vec3
+		faces []int
+	}
+	var corners []corner
+
+	for i := 0; i < len(planes); i++ {
+		for j := i + 1; j < len(planes); j++ {
+			for k := j + 1; k < len(planes); k++ {
+				p, ok := intersectThree(planes[i], planes[j], planes[k])
+				if !ok {
+					continue // parallel or coincident
+				}
+				if !insideBrush(p, planes) {
+					continue
+				}
+
+				// Several triples land on the same corner; merge them so each
+				// corner records every face it touches.
+				merged := false
+				for c := range corners {
+					if corners[c].pos.Sub(p).Length() < brushEpsilon {
+						corners[c].faces = append(corners[c].faces, i, j, k)
+						merged = true
+						break
+					}
+				}
+				if !merged {
+					corners = append(corners, corner{pos: p, faces: []int{i, j, k}})
+				}
+			}
+		}
+	}
+
+	if len(corners) < 4 {
+		return nil, fmt.Errorf("brush produced only %d corners", len(corners))
+	}
+
+	mesh := &Mesh{}
+	for _, c := range corners {
+		mesh.Vertices = append(mesh.Vertices, c.pos)
+	}
+
+	// 4. Group corners by the face they lie on.
+	for pi, plane := range planes {
+		var onFace []int
+		for vi, c := range corners {
+			if math.Abs(plane.Normal.Dot(c.pos)-plane.D) < brushEpsilon {
+				onFace = append(onFace, vi)
+			}
+		}
+		if len(onFace) < 3 {
+			continue // face got clipped away entirely
+		}
+
+		// 5. Sort into winding order around the face's centroid.
+		sortAroundNormal(onFace, mesh.Vertices, plane.Normal)
+
+		// 6. Fan-triangulate.
+		for t := 1; t < len(onFace)-1; t++ {
+			mesh.Faces = append(mesh.Faces, [3]int{onFace[0], onFace[t], onFace[t+1]})
+			mesh.Groups = append(mesh.Groups, pi)
+		}
+	}
+
+	return mesh, nil
+}
+
+// intersectThree solves the 3x3 system for the point where three planes meet,
+// using Cramer's rule. The determinant is zero when the normals are coplanar,
+// which means the planes share a line (or are parallel) rather than a point.
+func intersectThree(a, b, c Plane) (geometry.Vec3, bool) {
+	bc := b.Normal.Cross(c.Normal)
+	det := a.Normal.Dot(bc)
+	if math.Abs(det) < brushEpsilon {
+		return geometry.Vec3{}, false
+	}
+
+	ca := c.Normal.Cross(a.Normal)
+	ab := a.Normal.Cross(b.Normal)
+
+	p := bc.MulScalar(a.D).
+		Add(ca.MulScalar(b.D)).
+		Add(ab.MulScalar(c.D)).
+		MulScalar(1 / det)
+
+	return p, true
+}
+
+// insideBrush reports whether p is on the solid side of every plane. Normals
+// point outward, so a point inside has a non-positive signed distance to all
+// of them.
+func insideBrush(p geometry.Vec3, planes []Plane) bool {
+	for _, pl := range planes {
+		if pl.Normal.Dot(p)-pl.D > brushEpsilon {
+			return false
+		}
+	}
+	return true
+}
+
+// sortAroundNormal orders coplanar vertex indices by their angle around the
+// centroid, so they trace the face's boundary instead of zig-zagging across it.
+func sortAroundNormal(idx []int, verts []geometry.Vec3, normal geometry.Vec3) {
+	centroid := geometry.Vec3{}
+	for _, i := range idx {
+		centroid = centroid.Add(verts[i])
+	}
+	centroid = centroid.MulScalar(1 / float64(len(idx)))
+
+	// Build any 2D basis lying in the plane.
+	u := geometry.Vec3{X: 1}
+	if math.Abs(normal.X) > 0.9 {
+		u = geometry.Vec3{Y: 1}
+	}
+	u = u.Sub(normal.MulScalar(normal.Dot(u))).Normalize()
+	v := normal.Cross(u)
+
+	sort.Slice(idx, func(a, b int) bool {
+		ra := verts[idx[a]].Sub(centroid)
+		rb := verts[idx[b]].Sub(centroid)
+		return math.Atan2(ra.Dot(v), ra.Dot(u)) < math.Atan2(rb.Dot(v), rb.Dot(u))
+	})
 }

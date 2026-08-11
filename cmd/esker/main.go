@@ -7,6 +7,7 @@ import (
 	_ "net/http/pprof"
 
 	"forge.meech.cloud/ameech/esker/geometry"
+	"forge.meech.cloud/ameech/esker/parsing"
 	"forge.meech.cloud/ameech/esker/render"
 	"forge.meech.cloud/ameech/esker/scene"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -76,19 +77,29 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
-	roomMesh := scene.NewRoom(6, 6, 6)
+	// roomMesh := scene.NewRoom(6, 6, 6)
 
-	level := scene.Level{
-		Nodes: []scene.Node{
-			{
-				Mesh: &roomMesh,
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
-				Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
-			},
-		},
+	parsedMap, err := parsing.ParseMapFile("fixtures/maps/tutorial.map")
+	if err != nil {
+		log.Fatal(err)
 	}
 
-	level.GeneratePlanes()
+	level, err := scene.LevelFromMap(parsedMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// level := scene.Level{
+	// 	Nodes: []scene.Node{
+	// 		{
+	// 			Mesh: &roomMesh,
+	// 			Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+	// 			Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
+	// 		},
+	// 	},
+	// }
+
+	// level.GeneratePlanes()
 
 	game := Game{
 		Framebuffer: fb,
@@ -96,13 +107,13 @@ func main() {
 		Player: scene.Player{
 			Radius: 0.5,
 			Node: scene.Node{
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 10},
 			},
 			Camera: &scene.Camera{
 				Perspective: 1.73,
 			},
 		},
-		Level: &level,
+		Level: level,
 	}
 
 	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
