@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 
 	"net/http"
@@ -79,7 +80,7 @@ func main() {
 
 	// roomMesh := scene.NewRoom(6, 6, 6)
 
-	parsedMap, err := parsing.ParseMapFile("fixtures/maps/tutorial.map")
+	parsedMap, err := parsing.ParseMapFile("fixtures/maps/jrbase1.map")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -89,17 +90,21 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// level := scene.Level{
-	// 	Nodes: []scene.Node{
-	// 		{
-	// 			Mesh: &roomMesh,
-	// 			Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
-	// 			Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
-	// 		},
-	// 	},
-	// }
+	playerSpawn := geometry.Vec3{X: 0, Y: 0, Z: 0}
+	for _, entity := range parsedMap.Entities {
+	    if entity.Properties["classname"] != "info_player_start" {
+	        continue
+	    }
 
-	// level.GeneratePlanes()
+		var x, y, z float64
+		fmt.Sscanf(entity.Properties["origin"], "%f %f %f", &x, &y, &z)
+
+		playerSpawn = geometry.Vec3{
+		    X: x / 32,
+		    Y: z / 32,
+		    Z: -y / 32,
+		}
+	}
 
 	game := Game{
 		Framebuffer: fb,
@@ -107,7 +112,7 @@ func main() {
 		Player: scene.Player{
 			Radius: 0.5,
 			Node: scene.Node{
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 10},
+				Position: playerSpawn,
 			},
 			Camera: &scene.Camera{
 				Perspective: 1.73,

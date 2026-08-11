@@ -79,15 +79,8 @@ func ParseMapFile(path string) (*MapFile, error) {
 			switch depth {
 			case 2:
 				curEntity.Brushes = append(curEntity.Brushes, curBrush)
+				curBrush = Brush{}
 			case 1:
-				// A brush opened at depth 1 was accumulated into curBrush.
-				if len(curBrush.Faces) > 0 {
-					curEntity = Entity{
-						Properties: map[string]string{"classname": "worldspawn"},
-						Brushes:    []Brush{curBrush},
-					}
-					curBrush = Brush{}
-				}
 				mf.Entities = append(mf.Entities, curEntity)
 			default:
 				return nil, fmt.Errorf("line %d: unmatched closing brace", lineNo)

@@ -4,93 +4,153 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 
 	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/parsing"
 )
 
+const (
+	// brushEpsilon compares a determinant built from unit normals, so it is
+	// dimensionless and stays small regardless of how large the map is.
+	brushEpsilon = 1e-5
+
+	// pointEpsilon compares distances in world units. Quake coordinates sit on
+	// an integer grid and span thousands of units, so accumulated error in the
+	// plane intersections is far larger than brushEpsilon would allow.
+	pointEpsilon = 0.01
+)
+
+// quakeScale converts Quake units to meters (Quake is roughly 32 units/meter).
+const quakeScale = 32
+
 type Plane struct {
 	Normal geometry.Vec3
-	D float64
+	D      float64
+}
+
+type Collider struct {
+    Planes []Plane
 }
 
 type Level struct {
-	Nodes []Node
-	Planes []Plane
+	Nodes  []Node
+	Colliders []Collider
 }
 
-func (l *Level) GeneratePlanes() {
-	l.Planes = nil
-	for i := range l.Nodes {
-		n := l.Nodes[i]
-		model := n.ModelMatrix()
+func (l *Level) GenerateColliders() {
+    l.Colliders = nil
+    for i := range l.Nodes {
+        n := l.Nodes[i]
+        model := n.ModelMatrix()
 
-		for _, face := range n.Mesh.Faces {
-   			v0 := model.MulVec4(n.Mesh.Vertices[face[0]].Point()).Vec3()
+        var c Collider
+        for _, face := range n.Mesh.Faces {
+            v0 := model.MulVec4(n.Mesh.Vertices[face[0]].Point()).Vec3()
             v1 := model.MulVec4(n.Mesh.Vertices[face[1]].Point()).Vec3()
             v2 := model.MulVec4(n.Mesh.Vertices[face[2]].Point()).Vec3()
 
- 			normal := v1.Sub(v0).Cross(v2.Sub(v0)).Normalize()
-            l.Planes = append(l.Planes, Plane{
-                Normal: normal,
-                D:      normal.Dot(v0),
-            })
-		}
-	}
+            normal := v1.Sub(v0).Cross(v2.Sub(v0)).Normalize()
+            c.Planes = append(c.Planes, Plane{Normal: normal, D: normal.Dot(v0)})
+        }
+        l.Colliders = append(l.Colliders, c)
+    }
 }
 
 func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool) {
-	grounded := false
-	for range 4 {
-		for _, p := range l.Planes {
-			dist := p.Normal.Dot(pos) - p.D
+    grounded := false
+    for range 4 {
+        for _, c := range l.Colliders {
+            // Find the plane you're least deep into.
+            maxDist := math.Inf(-1)
+            var best Plane
+            for _, p := range c.Planes {
+                d := p.Normal.Dot(pos) - p.D
+                if d > maxDist {
+                    maxDist, best = d, p
+                }
+            }
 
-			if dist < radius {
-				pos = pos.Add(p.Normal.MulScalar(radius - dist))
+            if maxDist > radius {
+                continue // outside this brush entirely
+            }
 
-				if p.Normal.Y > 0.7 {
-			    	grounded = true
-				}
-			}
-		}
-	}
-
-
-	return pos, grounded
+            pos = pos.Add(best.Normal.MulScalar(radius - maxDist))
+            if best.Normal.Y > 0.7 {
+                grounded = true
+            }
+        }
+    }
+    return pos, grounded
 }
 
+// nonSolidTextures mark brushes that exist for the compiler or the physics
+// system but are never drawn.
+var nonSolidTextures = map[string]bool{
+	"CLIP":    true,
+	"TRIGGER": true,
+	"SKIP":    true,
+	"HINT":    true,
+}
+
+// isSolid reports whether a brush should be rendered. Quake textures its
+// non-solid brushes uniformly, so the first face is enough to classify one.
+func isSolid(b parsing.Brush) bool {
+	if len(b.Faces) == 0 {
+		return false
+	}
+	return !nonSolidTextures[strings.ToUpper(b.Faces[0].Texture)]
+}
+
+// LevelFromMap builds renderable geometry from the world brushes of a parsed
+// map. Brush entities (doors, platforms, triggers) are skipped — they need
+// their own handling rather than being baked into the world.
 func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 	var nodes []Node
+
+
 	for _, entity := range mf.Entities {
+		if entity.Properties["classname"] != "worldspawn" {
+			continue
+		}
+
 		for _, brush := range entity.Brushes {
-			mesh, err := BrushToMesh(brush)
-			if err != nil {
-    			return nil, err
+			if !isSolid(brush) {
+				continue
 			}
 
+			mesh, err := BrushToMesh(brush)
+			if err != nil {
+				// A degenerate brush is not worth failing the whole load over.
+				continue
+			}
+
+			// Quake is Z-up and ~32 units to the meter; Esker is Y-up in meters.
 			for i := range mesh.Vertices {
-			    v := mesh.Vertices[i]
-			    mesh.Vertices[i] = geometry.Vec3{
-			        X: v.X / 32,
-			        Y: v.Z / 32,   // Quake Z-up → your Y-up
-			        Z: -v.Y / 32,
-			    }
+				v := mesh.Vertices[i]
+				mesh.Vertices[i] = geometry.Vec3{
+					X: v.X / quakeScale,
+					Y: v.Z / quakeScale,
+					Z: -v.Y / quakeScale,
+				}
 			}
 
 			nodes = append(nodes, Node{
-    			Mesh:  mesh,
-       			Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
+				Mesh:  mesh,
+				Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
 			})
 		}
 	}
 
-	level := &Level{ Nodes: nodes }
-	level.GeneratePlanes()
+	if len(nodes) == 0 {
+		return nil, fmt.Errorf("map contained no renderable world brushes")
+	}
+
+	level := &Level{Nodes: nodes}
+	level.GenerateColliders()
 
 	return level, nil
 }
-
-const brushEpsilon = 1e-5
 
 // BrushToMesh converts a convex brush (an intersection of half-spaces) into
 // renderable triangles.
@@ -134,7 +194,7 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 				// corner records every face it touches.
 				merged := false
 				for c := range corners {
-					if corners[c].pos.Sub(p).Length() < brushEpsilon {
+					if corners[c].pos.Sub(p).Length() < pointEpsilon {
 						corners[c].faces = append(corners[c].faces, i, j, k)
 						merged = true
 						break
@@ -160,7 +220,7 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 	for pi, plane := range planes {
 		var onFace []int
 		for vi, c := range corners {
-			if math.Abs(plane.Normal.Dot(c.pos)-plane.D) < brushEpsilon {
+			if math.Abs(plane.Normal.Dot(c.pos)-plane.D) < pointEpsilon {
 				onFace = append(onFace, vi)
 			}
 		}
@@ -207,7 +267,7 @@ func intersectThree(a, b, c Plane) (geometry.Vec3, bool) {
 // of them.
 func insideBrush(p geometry.Vec3, planes []Plane) bool {
 	for _, pl := range planes {
-		if pl.Normal.Dot(p)-pl.D > brushEpsilon {
+		if pl.Normal.Dot(p)-pl.D > pointEpsilon {
 			return false
 		}
 	}
