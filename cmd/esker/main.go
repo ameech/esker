@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"math"
 
 	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/render"
@@ -15,23 +14,20 @@ type Game struct {
 	Framebuffer *render.Framebuffer
 	Viewport    render.Viewport
 
-	angle float64
-	meshes []scene.Mesh
+	nodes []scene.Node
 }
 
 func (g *Game) Update() error {
-	g.angle += 2 * math.Pi / 8 / 60 // quarter turn per second at 60 TPS
-
 	// Clear framebuffer
 	g.Framebuffer.Clear()
 
 	// Run pipeline
-	vp := geometry.Perspective(1.73).MulMat4(geometry.Translate(0, 0, 12))
+	vp := geometry.Perspective(1.73).MulMat4(geometry.Translate(geometry.Vec3{X: 0, Y: 0, Z: 6}))
 
-	for i := range g.meshes {
-		mvp := vp.MulMat4(geometry.RotationY(g.angle))
+	for i := range g.nodes {
+		mvp := vp.MulMat4(g.nodes[i].ModelMatrix())
 
-		render.RenderMesh(g.Framebuffer, g.Viewport, &g.meshes[i], mvp)
+		render.RenderMesh(g.Framebuffer, g.Viewport, g.nodes[i].Mesh, mvp)
 	}
 
 	return nil
@@ -53,17 +49,17 @@ func main() {
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
-	// var meshes []scene.Mesh
-	// for range 50 {
-	// 	meshes = append(meshes, scene.CreateMeshFromObj("fixtures/meshes/cow.obj"))
-	// }
+	teapotMesh := scene.CreateMeshFromObj("fixtures/meshes/teapot.obj")
 
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
-		// meshes: meshes,
-		meshes: []scene.Mesh{
-			scene.CreateMeshFromObj("fixtures/meshes/teapot.obj"),
+		nodes: []scene.Node{
+			{
+				Mesh: &teapotMesh,
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Scale: geometry.Vec3{X: 0.25, Y: 0.25, Z: 0.25},
+			},
 		},
 	}
 

@@ -42,11 +42,20 @@ func Perspective(d float64) Mat4 {
 	}
 }
 
-func Translate(tx, ty, tz float64) Mat4 {
+func Translate(v Vec3) Mat4 {
 	return Mat4{
-		{1, 0, 0, tx},
-		{0, 1, 0, ty},
-		{0, 0, 1, tz},
+		{1, 0, 0, v.X},
+		{0, 1, 0, v.Y},
+		{0, 0, 1, v.Z},
+		{0, 0, 0, 1},
+	}
+}
+
+func Scaling(k Vec3) Mat4 {
+	return Mat4{
+		{k.X, 0, 0, 0},
+		{0, k.Y, 0, 0},
+		{0, 0, k.Z, 0},
 		{0, 0, 0, 1},
 	}
 }
