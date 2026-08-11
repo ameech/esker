@@ -16,8 +16,7 @@ type Game struct {
 	Viewport    render.Viewport
 
 	angle float64
-	cube scene.Mesh
-	teapot scene.Mesh
+	meshes []scene.Mesh
 }
 
 func (g *Game) Update() error {
@@ -28,22 +27,20 @@ func (g *Game) Update() error {
 
 	// Run pipeline
 
+	for i, m := range g.meshes {
+		matrix := geometry.
+			Perspective(1.73).
+			MulMat4(geometry.Translate(float64(i) * 0.5, float64(i) * 0.5, 5))
+
+		render.RenderWireframe(g.Framebuffer, g.Viewport, &m, matrix)
+	}
+
 	// Write pixels to Framebuffer.Pixels
-	cubeMatrix := geometry.
-		Perspective(1.73).
+	// cubeMatrix := geometry.
+		// Perspective(1.73).
 		// MulMat4(geometry.Translate(math.Cos(g.angle), math.Sin(g.angle), 4)).
-		MulMat4(geometry.Translate(2, 2, 6)).
-		MulMat4(geometry.RotationY(g.angle))
-
-
-	render.RenderWireframe(g.Framebuffer, g.Viewport, &g.cube, cubeMatrix)
-
-	teapotMatrix := geometry.
-		Perspective(1.73).
-		MulMat4(geometry.Translate(-2, -2, 12)).
-		MulMat4(geometry.RotationY(-g.angle))
-
-	render.RenderWireframe(g.Framebuffer, g.Viewport, &g.teapot, teapotMatrix)
+		// MulMat4(geometry.Translate(0, 0, 6))
+		// MulMat4(geometry.RotationY(g.angle))
 
 	return nil
 }
@@ -67,8 +64,10 @@ func main() {
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
-		cube: scene.CreateMeshFromObj("fixtures/meshes/cube.obj"),
-		teapot: scene.CreateMeshFromObj("fixtures/meshes/teapot.obj"),
+		meshes: []scene.Mesh{
+			scene.CreateMeshFromObj("fixtures/meshes/triangle.obj"),
+			scene.CreateMeshFromObj("fixtures/meshes/triangle2.obj"),
+		},
 	}
 
 	ebiten.SetWindowSize(width, height)

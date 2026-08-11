@@ -1,6 +1,8 @@
 package render
 
-import "math"
+import (
+	"math"
+)
 
 type Framebuffer struct {
 	Width, Height int
@@ -71,6 +73,35 @@ func (f *Framebuffer) DrawLine(x0, y0, x1, y1 int, r, g, b uint8) {
 }
 
 // Uses Barycentric Coordinates
-func (f *Framebuffer) DrawTriangle() {
-	// TODO
+func (f *Framebuffer) DrawWireTriangle(x0, y0, x1, y1, x2, y2 int, r, g, b uint8) {
+	f.DrawLine(x0, y0, x1, y1, r, g, b)
+	f.DrawLine(x1, y1, x2, y2, r, g, b)
+	f.DrawLine(x2, y2, x0, y0, r, g, b)
+}
+
+func (f *Framebuffer) DrawTriangle(x0, y0, x1, y1, x2, y2 int, r, g, b uint8) {
+	minX := min(x0, x1, x2)
+	maxX := max(x0, x1, x2)
+	minY := min(y0, y1, y2)
+	maxY := max(y0, y1, y2)
+
+	// areaSign := edge(x0, y0, x1, y1, x2, y2)
+	// fmt.Println(areaSign)
+
+	// Not sure this is better!
+	for x := minX; x <= maxX; x++ {
+		for y := minY; y <= maxY; y++ {
+			w0 := edge(x1, y1, x2, y2, x, y)
+			w1 := edge(x2, y2, x0, y0, x, y)
+			w2 := edge(x0, y0, x1, y1, x, y)
+
+			if (w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0) {
+				f.SetPixel(x, y, r, g, b)
+			}
+		}
+	}
+}
+
+func edge(ax, ay, bx, by, px, py int) int {
+    return (bx-ax)*(py-ay) - (by-ay)*(px-ax)
 }
