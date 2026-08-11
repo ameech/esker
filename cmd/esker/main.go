@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"math"
 
 	"net/http"
 	_ "net/http/pprof"
@@ -19,20 +20,23 @@ type Game struct {
 	Camera scene.Camera
 
 	nodes []scene.Node
+	lightAngle float64
 }
 
 func (g *Game) Update() error {
 	g.Framebuffer.Clear()
 
+	g.lightAngle += 0.02
+	light := geometry.Vec3{
+	    X: math.Sin(g.lightAngle),
+	    Y: -0.5,
+	    Z: math.Cos(g.lightAngle),
+	}.Normalize()
+
 	g.Camera.Update()
 
-	light := geometry.Vec3{
-		X: 0,
-		Y: -1,
-		Z: -1,
-	}
-
-	vp := geometry.Perspective(1.73).
+	vp := geometry.
+		Perspective(g.Camera.Perspective).
 		MulMat4(g.Camera.ViewMatrix())
 
 	for i := range g.nodes {

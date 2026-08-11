@@ -49,7 +49,7 @@ Each milestone puts something on screen.
 - [x] Backface culling
 - [x] Depth buffer
 - [ ] Near-plane clipping
-- [ ] **Milestone: solid cube that correctly occludes itself**
+- [x] **Milestone: solid cube that correctly occludes itself**
 
 ### Surfaces
 
