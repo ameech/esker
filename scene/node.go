@@ -2,12 +2,15 @@ package scene
 
 import "forge.meech.cloud/ameech/esker/geometry"
 
+type Updater interface {
+	Update()
+}
+
 type Node struct {
 	Mesh *Mesh
 	Position geometry.Vec3
 	Rotation geometry.Vec3
 	Scale geometry.Vec3
-
 	Children []*Node
 }
 
@@ -17,4 +20,8 @@ func (n *Node) ModelMatrix() geometry.Mat4 {
 		MulMat4(geometry.RotationY(n.Rotation.Y)).
 		MulMat4(geometry.RotationZ(n.Rotation.Z)).
 		MulMat4(geometry.Scaling(n.Scale))
+}
+
+func (n *Node) Update() {
+	// Does nothing
 }

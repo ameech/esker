@@ -102,7 +102,7 @@ func (f *Framebuffer) DrawTriangle(
 	maxY = min(maxY, f.Height-1)
 
 	area := edge(x0, y0, x1, y1, x2, y2)
-	if area <= 0 {
+	if area >= 0 {
 		return
 	}
 
@@ -115,7 +115,7 @@ func (f *Framebuffer) DrawTriangle(
 			w1 := edge(x2, y2, x0, y0, x, y)
 			w2 := edge(x0, y0, x1, y1, x, y)
 
-			if (w0 >= 0 && w1 >= 0 && w2 >= 0) {
+			if (w0 <= 0 && w1 <= 0 && w2 <= 0) {
 				b0 := float64(w0) / float64(area)
 				b1 := float64(w1) / float64(area)
 				b2 := float64(w2) / float64(area)

@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 
+	"net/http"
+	_ "net/http/pprof"
+
 	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/render"
 	"forge.meech.cloud/ameech/esker/scene"
@@ -13,16 +16,18 @@ type Game struct {
 	TPS         int
 	Framebuffer *render.Framebuffer
 	Viewport    render.Viewport
+	Camera scene.Camera
 
 	nodes []scene.Node
 }
 
 func (g *Game) Update() error {
-	// Clear framebuffer
 	g.Framebuffer.Clear()
 
-	// Run pipeline
-	vp := geometry.Perspective(1.73).MulMat4(geometry.Translate(geometry.Vec3{X: 0, Y: 0, Z: 6}))
+	g.Camera.Update()
+
+	vp := geometry.Perspective(1.73).
+		MulMat4(g.Camera.ViewMatrix())
 
 	for i := range g.nodes {
 		mvp := vp.MulMat4(g.nodes[i].ModelMatrix())
@@ -46,6 +51,11 @@ func main() {
 	height := 960
 	ticksPerSecond := 60
 
+	// http://localhost:6060/debug/pprof/
+	go func() {
+		log.Println(http.ListenAndServe("localhost:6060", nil))
+	}()
+
 	fb := render.NewFramebuffer(640, 480)
 	vp := render.NewViewport(fb, 1)
 
@@ -54,6 +64,14 @@ func main() {
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
+		Camera: scene.Camera{
+			Perspective: 1.73,
+			Sensitivity: 0.002,
+			Node: scene.Node{
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 5},
+				Rotation: geometry.Vec3{X: 0, Y: 0, Z: 0},
+			},
+		},
 		nodes: []scene.Node{
 			{
 				Mesh: &teapotMesh,
@@ -63,6 +81,7 @@ func main() {
 		},
 	}
 
+	// ebiten.SetCursorMode(ebiten.CursorModeCaptured)
 	ebiten.SetWindowSize(width, height)
 	ebiten.SetWindowTitle("esker")
 	ebiten.SetTPS(ticksPerSecond)
