@@ -56,7 +56,7 @@ Each milestone puts something on screen.
 - [ ] Mesh loading from file -- kind of done
 - [ ] Affine texture mapping — done wrong deliberately, to see the warping
 - [ ] Perspective-correct texture mapping
-- [ ] Static lighting — face normals, dot product against a light direction
+- [x] Static lighting — face normals, dot product against a light direction
 - [ ] **Milestone: a textured, lit room to walk through**
 
 ### Making it a game
