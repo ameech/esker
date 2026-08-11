@@ -49,6 +49,8 @@ func (g *Game) Update() error {
 			g.nodes[i].ModelMatrix(),
 			mvp,
 			light,
+			// 0.1,
+			1.0,
 		)
 	}
 
@@ -92,7 +94,7 @@ func main() {
 		nodes: []scene.Node{
 			{
 				Mesh: &teapotMesh,
-				Position: geometry.Vec3{X: 0, Y: -1, Z: 0},
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 2},
 				Scale: geometry.Vec3{X: 0.25, Y: 0.25, Z: 0.25},
 			},
 		},

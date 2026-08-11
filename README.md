@@ -4,6 +4,15 @@ A software renderer written from scratch in Go, in the spirit of the original Qu
 
 An esker is a ridge of sand and gravel left behind by a river that ran beneath a glacier — a landform made of a path. Northern Minnesota is full of them.
 
+## Coordinate System
+
+left = x-
+right = x+
+up = y+
+down = y-
+forward = z-
+back = z+
+
 ## What this is
 
 Every pixel goes through math I derived myself. There is no graphics API doing 3D work here: Ebitengine provides a window and a way to push a buffer of bytes onto the screen, and nothing else. That is the same role DirectDraw played for WinQuake in 1996.
