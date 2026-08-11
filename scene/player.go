@@ -17,16 +17,21 @@ type Player struct {
 	Half geometry.Vec3 // AABB half-extents
 	Camera *Camera
 	Mouse MouseLook
+	Radius float64
 }
 
-func (p *Player) Update() {
+func (p *Player) Update(level *Level) {
 	p.UpdateLook()
 
 	p.Move()
 
-	// p.collide(level)
+	p.collide(level)
 
 	p.Camera.Position = p.Position.Add(geometry.Vec3{Y: eyeHeight})
+}
+
+func (p *Player) collide(level *Level) {
+	p.Position = level.Resolve(p.Position, p.Radius)
 }
 
 func (p *Player) UpdateLook() {

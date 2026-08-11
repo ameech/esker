@@ -17,8 +17,8 @@ type Game struct {
 	Framebuffer *render.Framebuffer
 	Viewport    render.Viewport
 	Player scene.Player
+	Level *scene.Level
 
-	nodes []scene.Node
 	lightAngle float64
 }
 
@@ -32,20 +32,20 @@ func (g *Game) Update() error {
 	    Z: 0.2,
 	}.Normalize()
 
-	g.Player.Update()
+	g.Player.Update(g.Level)
 
 	vp := geometry.
 	    Perspective(g.Player.Camera.Perspective).
 	    MulMat4(g.Player.Camera.ViewMatrix())
 
-	for i := range g.nodes {
-		mvp := vp.MulMat4(g.nodes[i].ModelMatrix())
+	for i := range g.Level.Nodes {
+		mvp := vp.MulMat4(g.Level.Nodes[i].ModelMatrix())
 
 		render.RenderMesh(
 			g.Framebuffer,
 			g.Viewport,
-			g.nodes[i].Mesh,
-			g.nodes[i].ModelMatrix(),
+			g.Level.Nodes[i].Mesh,
+			g.Level.Nodes[i].ModelMatrix(),
 			mvp,
 			light,
 			0.1,
@@ -78,11 +78,23 @@ func main() {
 
 	roomMesh := scene.NewRoom(6, 3, 8)
 
+	level := scene.Level{
+		Nodes: []scene.Node{
+			{
+				Mesh: &roomMesh,
+				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
+				Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
+			},
+		},
+	}
+
+	level.GeneratePlanes()
 
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
 		Player: scene.Player{
+			Radius: 0.5,
 			Node: scene.Node{
 				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
 			},
@@ -90,13 +102,7 @@ func main() {
 				Perspective: 1.73,
 			},
 		},
-		nodes: []scene.Node{
-			{
-				Mesh: &roomMesh,
-				Position: geometry.Vec3{X: 0, Y: 0, Z: 0},
-				Scale: geometry.Vec3{X: 1, Y: 1, Z: 1},
-			},
-		},
+		Level: &level,
 	}
 
 	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
