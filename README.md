@@ -53,7 +53,7 @@ Each milestone puts something on screen.
 
 ### Surfaces
 
-- [ ] Mesh loading from file
+- [ ] Mesh loading from file -- kind of done
 - [ ] Affine texture mapping — done wrong deliberately, to see the warping
 - [ ] Perspective-correct texture mapping
 - [ ] Static lighting — face normals, dot product against a light direction
