@@ -2,7 +2,7 @@
 
 imports nothing
 
-- [ ] Vec3
-- [ ] Mat4
+- [x] Vec3
+- [x] Mat4
 - [ ] Plane
 - [ ] Ray

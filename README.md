@@ -36,10 +36,10 @@ Each milestone puts something on screen.
 
 ### The pipeline — wireframe
 
-- [ ] `Vec3`, `Mat4` — port up a dimension from the existing 2D library
-- [ ] Hardcoded cube: 8 vertices, 12 edges
-- [ ] Model → world → view → screen, drawing after each stage
-- [ ] Perspective projection
+- [x] `Vec3`, `Mat4` — port up a dimension from the existing 2D library
+- [x] Hardcoded cube: 8 vertices, 12 edges
+- [x] Model → world → view → screen, drawing after each stage
+- [x] Perspective projection
 - [ ] Free-look camera (WASD + mouse)
 - [ ] **Milestone: fly around a wireframe cube**
 

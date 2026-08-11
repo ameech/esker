@@ -16,13 +16,11 @@ type Game struct {
 	Viewport    render.Viewport
 
 	angle float64
+	teapot scene.Mesh
 }
 
 func (g *Game) Update() error {
-	// timeDelta := 1 / g.TPS
-
-	// g.Angle += 2 * math.Pi / 4 / 60 // quarter turn per second at 60 TPS
-	g.angle += 2 * math.Pi / 4 / 60
+	g.angle += 2 * math.Pi / 8 / 60 // quarter turn per second at 60 TPS
 
 	// Clear framebuffer
 	g.Framebuffer.Clear()
@@ -30,45 +28,47 @@ func (g *Game) Update() error {
 	// Run pipeline
 
 	// Write pixels to Framebuffer.Pixels
-	m := &scene.Mesh{
-		Vertices: []geometry.Vec3{
-			{X: -0.5, Y: -0.5, Z: -0.5},
-			{X: 0.5, Y: -0.5, Z: -0.5},
-			{X: 0.5, Y: 0.5, Z: -0.5},
-			{X: -0.5, Y: 0.5, Z: -0.5},
+	// m := &scene.Mesh{
+	// 	Vertices: []geometry.Vec3{
+	// 		{X: -0.5, Y: -0.5, Z: -0.5},
+	// 		{X: 0.5, Y: -0.5, Z: -0.5},
+	// 		{X: 0.5, Y: 0.5, Z: -0.5},
+	// 		{X: -0.5, Y: 0.5, Z: -0.5},
 
-			{X: -0.5, Y: -0.5, Z: 0.5},
-			{X: 0.5, Y: -0.5, Z: 0.5},
-			{X: 0.5, Y: 0.5, Z: 0.5},
-			{X: -0.5, Y: 0.5, Z: 0.5},
-		},
-		Edges: [][2]int{
-			// Front
-			{0, 1},
-			{1, 2},
-			{2, 3},
-			{3, 0},
+	// 		{X: -0.5, Y: -0.5, Z: 0.5},
+	// 		{X: 0.5, Y: -0.5, Z: 0.5},
+	// 		{X: 0.5, Y: 0.5, Z: 0.5},
+	// 		{X: -0.5, Y: 0.5, Z: 0.5},
+	// 	},
+	// 	Edges: [][2]int{
+	// 		// Front
+	// 		{0, 1},
+	// 		{1, 2},
+	// 		{2, 3},
+	// 		{3, 0},
 
-			// Back
-			{4, 5},
-			{5, 6},
-			{6, 7},
-			{7, 4},
+	// 		// Back
+	// 		{4, 5},
+	// 		{5, 6},
+	// 		{6, 7},
+	// 		{7, 4},
 
-			// Connect
-			{0, 4},
-			{1, 5},
-			{2, 6},
-			{3, 7},
-		},
-	}
+	// 		// Connect
+	// 		{0, 4},
+	// 		{1, 5},
+	// 		{2, 6},
+	// 		{3, 7},
+	// 	},
+	// }
 
 	matrix := geometry.
+		// Perspective(1.73)
 		Perspective(1.73).
-		MulMat4(geometry.Translate(0, 0, 4)).
+		MulMat4(geometry.Translate(0, -1, 7)).
+		// MulMat4(geometry.Translate(math.Cos(g.angle), math.Sin(g.angle), 4)).
 		MulMat4(geometry.RotationY(g.angle))
 
-	render.RenderWireframe(g.Framebuffer, g.Viewport, m, matrix)
+	render.RenderWireframe(g.Framebuffer, g.Viewport, &g.teapot, matrix)
 
 	return nil
 }
@@ -92,6 +92,7 @@ func main() {
 	game := Game{
 		Framebuffer: fb,
 		Viewport:    vp,
+		teapot: scene.CreateMeshFromObj("fixtures/meshes/teapot.obj"),
 	}
 
 	ebiten.SetWindowSize(width, height)
