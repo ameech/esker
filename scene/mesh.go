@@ -14,6 +14,7 @@ type Mesh struct {
 	Vertices []geometry.Vec3
 	Faces    [][3]int
 	Groups   []int
+	Textures []string
 }
 
 func CreateMeshFromObj(filename string) Mesh {

@@ -243,6 +243,7 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 		for t := 1; t < len(onFace)-1; t++ {
 			mesh.Faces = append(mesh.Faces, [3]int{onFace[0], onFace[t], onFace[t+1]})
 			mesh.Groups = append(mesh.Groups, pi)
+			mesh.Textures = append(mesh.Textures, b.Faces[pi].Texture)
 		}
 	}
 

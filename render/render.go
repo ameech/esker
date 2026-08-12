@@ -1,6 +1,8 @@
 package render
 
 import (
+	"hash/fnv"
+
 	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/scene"
 )
@@ -38,8 +40,8 @@ func RenderMesh(
 		c := mvp.MulVec4(v2.Point())
 
 		fcr, fcg, fcb := faceColor(i)
-		if len(m.Groups) > 0 {
-			fcr, fcg, fcb = faceColor(m.Groups[i])
+		if len(m.Textures) > 0 {
+			fcr, fcg, fcb = faceColor(nameHash(m.Textures[i]))
 		}
 
 		for _, tri := range clipNear(a, b, c, near) {
@@ -53,10 +55,8 @@ func RenderMesh(
 }
 
 func faceColor(i int) (uint8, uint8, uint8) {
-	// return 128, 128, 128
     h := uint32(i)*2654435761 // Knuth's multiplicative hash
-    return uint8(h>>16) | 64, uint8(h>>8) | 64, uint8(h) | 64
-    // return uint8(h>>16) | 16, uint8(h>>8) | 16, uint8(h) | 16
+    return uint8(h>>16)/2 + 64, uint8(h>>8)/2 + 64, uint8(h)/2 + 64
 }
 
 func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
@@ -122,4 +122,10 @@ func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
 		default:
 			return nil
 	}
+}
+
+func nameHash(s string) int {
+	h := fnv.New32a()
+	h.Write([]byte(s))
+	return int(h.Sum32())
 }

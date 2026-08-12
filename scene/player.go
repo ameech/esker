@@ -8,8 +8,8 @@ import (
 
 const (
 	eyeHeight = 1.71
-	moveSpeed = 0.08
-	mouseSensitivity = 0.002
+	moveSpeed = 0.15
+	mouseSensitivity = 0.003
 	gravity = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
 	jumpImpulse = 0.20
 
