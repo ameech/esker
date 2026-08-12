@@ -274,13 +274,63 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 
 		// 6. Fan-triangulate.
 		for t := 1; t < len(onFace)-1; t++ {
-			mesh.Faces = append(mesh.Faces, [3]int{onFace[0], onFace[t], onFace[t+1]})
+			idx := [3]int{onFace[0], onFace[t], onFace[t+1]}
+
+			mesh.Faces = append(mesh.Faces, idx)
 			mesh.Groups = append(mesh.Groups, pi)
 			mesh.Textures = append(mesh.Textures, b.Faces[pi].Texture)
+
+			var uvs [3]geometry.Vec2
+			for k, vi := range idx {
+				uvs[k] = computeUV(mesh.Vertices[vi], plane.Normal, b.Faces[pi])
+			}
+
+			mesh.UVs = append(mesh.UVs, uvs)
 		}
 	}
 
 	return mesh, nil
+}
+
+func computeUV(vertex, normal geometry.Vec3, face parsing.MapFace) geometry.Vec2 {
+	// Get dominant axis
+	nX, nY, nZ := math.Abs(normal.X), math.Abs(normal.Y), math.Abs(normal.Z)
+
+	var uv geometry.Vec2
+	switch {
+	case nX > nY && nX > nZ:
+		uv = geometry.Vec2{X: vertex.Y, Y: vertex.Z}
+	case nY > nZ:
+		uv = geometry.Vec2{X: vertex.X, Y: vertex.Z}
+	default:
+		uv = geometry.Vec2{X: vertex.X, Y: vertex.Y}
+	}
+
+	// Rotate(u, v) by face.Rotation degrees - convert to radians, standard 2D rotation
+	// TODO: create a rotation method for vec2
+	uv = uv.Rotate(face.Rotation)
+
+	// Divide by scale u /= face.uScale, same for v, watch for zero, Quake writes 1 by default malformed maps happen
+	us, vs := face.UScale, face.VScale
+	if us == 0 {
+		us = 1
+	}
+	if vs == 0 {
+		vs = 1
+	}
+
+	uv = uv.Divide(geometry.Vec2{
+		X: us,
+		Y: vs,
+	})
+
+	// Add offset u += face.UOffset, v += face.VOffset
+	uv = uv.Add(geometry.Vec2{
+		X: face.UOffset,
+		Y: face.VOffset,
+	})
+
+	return uv
 }
 
 // intersectThree solves the 3x3 system for the point where three planes meet,

@@ -83,35 +83,30 @@ func (f *Framebuffer) DrawWireTriangle(x0, y0, x1, y1, x2, y2 int, r, g, b uint8
 }
 
 func (f *Framebuffer) DrawTriangle(
-	x0, y0 int,
-	z0 float64,
-	x1, y1 int,
-	z1 float64,
-	x2, y2 int,
-	z2 float64,
+	sA, sB, sC ScreenVertex,
 	r, g, b uint8,
 ) {
-	minX := min(x0, x1, x2)
-	maxX := max(x0, x1, x2)
-	minY := min(y0, y1, y2)
-	maxY := max(y0, y1, y2)
+	minX := min(sA.X, sB.X, sC.X)
+	maxX := max(sA.X, sB.X, sC.X)
+	minY := min(sA.Y, sB.Y, sC.Y)
+	maxY := max(sA.Y, sB.Y, sC.Y)
 
 	minX = max(minX, 0)
 	maxX = min(maxX, f.Width-1)
 	minY = max(minY, 0)
 	maxY = min(maxY, f.Height-1)
 
-	area := edge(x0, y0, x1, y1, x2, y2)
+	area := edge(sA.X, sA.Y, sB.X, sB.Y, sC.X, sC.Y)
 	if area >= 0 {
 		return
 	}
 
-	w0 := edge(x1, y1, x2, y2, minX, minY)
-	w1 := edge(x2, y2, x0, y0, minX, minY)
-	w2 := edge(x0, y0, x1, y1, minX, minY)
+	w0 := edge(sB.X, sB.Y, sC.X, sC.Y, minX, minY)
+	w1 := edge(sC.X, sC.Y, sA.X, sA.Y, minX, minY)
+	w2 := edge(sA.X, sA.Y, sB.X, sB.Y, minX, minY)
 
-	xStep0, xStep1, xStep2 := -(y2 - y1), -(y0 - y2), -(y1 - y0)
-	yStep0, yStep1, yStep2 := x2-x1, x0-x2, x1-x0
+	xStep0, xStep1, xStep2 := -(sC.Y - sB.Y), -(sA.Y - sC.Y), -(sB.Y - sA.Y)
+	yStep0, yStep1, yStep2 := sC.X-sB.X, sA.X-sC.X, sB.X-sA.X
 
 	// Not sure this is better!
 	for y := minY; y <= maxY; y++ {
@@ -124,10 +119,22 @@ func (f *Framebuffer) DrawTriangle(
 				b0 := float64(rw0) / float64(area)
 				b1 := float64(rw1) / float64(area)
 				b2 := float64(rw2) / float64(area)
-				z := b0*z0 + b1*z1 + b2*z2
+				z := b0*sA.InvW + b1*sB.InvW + b2*sC.InvW
 
 				if z > f.DepthBuffer[idx] {
-					f.SetPixel(x, y, r, g, b)
+					uw := b0*sA.UVW.X + b1*sB.UVW.X + b2*sC.UVW.X
+					vw := b0*sA.UVW.Y + b1*sB.UVW.Y + b2*sC.UVW.Y
+					u := uw / z
+					v := vw / z
+
+					// sample here
+					tile := (int(math.Floor(u/16)) + int(math.Floor(v/16))) & 1
+					shade := uint8(200)
+					if tile == 1 {
+						shade = 100
+					}
+					f.SetPixel(x, y, shade, shade, shade)
+
 					f.DepthBuffer[idx] = z
 				}
 			}

@@ -26,7 +26,7 @@ type Brush struct {
 type MapFace struct {
 	P1, P2, P3 geometry.Vec3
 	Texture    string
-	// UV stuff, ignore for now
+	UOffset, VOffset, Rotation, UScale, VScale float64
 }
 
 // ParseMapFile reads a Quake 1 .map file.
@@ -142,7 +142,42 @@ func parseFace(fields []string) (MapFace, error) {
 		return MapFace{}, err
 	}
 
-	return MapFace{P1: p1, P2: p2, P3: p3, Texture: fields[15]}, nil
+	uOffset, err := strconv.ParseFloat(fields[16], 64)
+	if err != nil {
+		return MapFace{}, err
+	}
+
+	vOffset, err := strconv.ParseFloat(fields[17], 64)
+	if err != nil {
+		return MapFace{}, err
+	}
+
+	rotation, err := strconv.ParseFloat(fields[18], 64)
+	if err != nil {
+		return MapFace{}, err
+	}
+
+	uscale, err := strconv.ParseFloat(fields[19], 64)
+	if err != nil {
+		return MapFace{}, err
+	}
+
+	vscale, err := strconv.ParseFloat(fields[20], 64)
+	if err != nil {
+		return MapFace{}, err
+	}
+
+	return MapFace{
+		P1: p1,
+		P2: p2,
+		P3: p3,
+		Texture: fields[15],
+		UOffset: uOffset,
+		VOffset: vOffset,
+		Rotation: rotation,
+		UScale: uscale,
+		VScale: vscale,
+	}, nil
 }
 
 func parsePoint(fields []string, i int) (geometry.Vec3, error) {

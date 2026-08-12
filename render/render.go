@@ -13,6 +13,11 @@ type Point struct {
 	X, Y int
 }
 
+type ClipVertex struct {
+	Position geometry.Vec4
+	UV geometry.Vec2
+}
+
 func RenderMesh(
 	fb *Framebuffer,
 	vp Viewport,
@@ -37,9 +42,10 @@ func RenderMesh(
 		for _, l := range lights {
 			toLight := l.Position.Sub(center)
 
-			// No need to deal with lights too far away
 			// Inlining length squared to optimize slightly
 			distSq := toLight.X * toLight.X + toLight.Y * toLight.Y + toLight.Z * toLight.Z
+
+			// No need to deal with lights too far away
 			if distSq > l.BrightnessSquared {
 				continue
 			}
@@ -58,9 +64,9 @@ func RenderMesh(
 		    return uint8(v)
 		}
 
-		a := mvp.MulVec4(v0.Point())
-		b := mvp.MulVec4(v1.Point())
-		c := mvp.MulVec4(v2.Point())
+		a := ClipVertex{Position: mvp.MulVec4(v0.Point()), UV: m.UVs[i][0]}
+		b := ClipVertex{Position: mvp.MulVec4(v1.Point()), UV: m.UVs[i][1]}
+		c := ClipVertex{Position: mvp.MulVec4(v2.Point()), UV: m.UVs[i][2]}
 
 		fcr, fcg, fcb := faceColor(i)
 		if len(m.Textures) > 0 {
@@ -68,11 +74,11 @@ func RenderMesh(
 		}
 
 		for _, tri := range clipNear(a, b, c, near) {
-			ax, ay, az := vp.ToScreen(tri[0])
-			bx, by, bz := vp.ToScreen(tri[1])
-			cx, cy, cz := vp.ToScreen(tri[2])
+			svA := vp.ToScreen(tri[0])
+			svB := vp.ToScreen(tri[1])
+			svC := vp.ToScreen(tri[2])
 
-			fb.DrawTriangle(ax, ay, az, bx, by, bz, cx, cy, cz, shade(fcr), shade(fcg), shade(fcb))
+			fb.DrawTriangle(svA, svB, svC, shade(fcr), shade(fcg), shade(fcb))
 		}
 	}
 }
@@ -86,12 +92,12 @@ func faceColor(i int) (uint8, uint8, uint8) {
     return uint8(h>>16)/2 + 64, uint8(h>>8)/2 + 64, uint8(h)/2 + 64
 }
 
-func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
-	v := [3]geometry.Vec4{a, b, c}
-	inside := [3]bool{a.W > near, b.W > near, c.W > near}
+func clipNear(a, b, c ClipVertex, near float64) [][3]ClipVertex {
+	v := [3]ClipVertex{a, b, c}
+	inside := [3]bool{a.Position.W > near, b.Position.W > near, c.Position.W > near}
 
 	rotate := func() {
-	    v = [3]geometry.Vec4{v[1], v[2], v[0]}
+	    v = [3]ClipVertex{v[1], v[2], v[0]}
 	    inside = [3]bool{inside[1], inside[2], inside[0]}
 	}
 
@@ -106,20 +112,20 @@ func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
 		case 0:
 			return nil
 		case 3:
-			return [][3]geometry.Vec4{{a, b, c}}
+			return [][3]ClipVertex{{a, b, c}}
 		case 1:
 			for !inside[0] {
 				rotate()
 			}
 
-			t1 := (near - v[0].W) / (v[1].W - v[0].W)
-			t2 := (near - v[0].W) / (v[2].W - v[0].W)
+			t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
+			t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
 
-			return [][3]geometry.Vec4{
+			return [][3]ClipVertex{
 				{
 					v[0],
-					geometry.Lerp(v[0], v[1], t1),
-					geometry.Lerp(v[0], v[2], t2),
+					lerpVertex(v[0], v[1], t1),
+					lerpVertex(v[0], v[2], t2),
 				},
 			}
 		case 2:
@@ -127,14 +133,14 @@ func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
 				rotate()
 			}
 
-			t1 := (near - v[0].W) / (v[1].W - v[0].W)
-			t2 := (near - v[0].W) / (v[2].W - v[0].W)
+			t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
+			t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
 
-			p1 := geometry.Lerp(v[0], v[1], t1)  // crossing on v[0]→v[1]
-			p2 := geometry.Lerp(v[0], v[2], t2)  // crossing on v[0]→v[2]
+			p1 := lerpVertex(v[0], v[1], t1)  // crossing on v[0]→v[1]
+			p2 := lerpVertex(v[0], v[2], t2)  // crossing on v[0]→v[2]
 
 			// Surviving quad has corners: v[1] v[2], p1, p2
-			return [][3]geometry.Vec4{
+			return [][3]ClipVertex{
 				{
 					v[1],
 					v[2],
@@ -149,6 +155,13 @@ func clipNear(a, b, c geometry.Vec4, near float64) [][3]geometry.Vec4 {
 		default:
 			return nil
 	}
+}
+
+func lerpVertex(a, b ClipVertex, t float64) ClipVertex {
+    return ClipVertex{
+        Position: geometry.Lerp(a.Position, b.Position, t),
+        UV:  a.UV.Add(b.UV.Sub(a.UV).Scale(t)),
+    }
 }
 
 func nameHash(s string) int {
