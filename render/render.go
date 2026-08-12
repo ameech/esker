@@ -31,7 +31,6 @@ func RenderMesh(
 		e2 := v2.Sub(v0)
 		n := model.MulVec4(e1.Cross(e2).Dir()).Vec3Dir().Normalize()
 
-		// center := v0.Add(v1).Add(v2).MulScalar(1.0/3).Point().Vec3()  // world space!
 		center := model.MulVec4(v0.Add(v1).Add(v2).MulScalar(1.0/3).Point()).Vec3()
 
 		intensity := 0.0
