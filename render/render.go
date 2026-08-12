@@ -36,6 +36,13 @@ func RenderMesh(
 		intensity := 0.0
 		for _, l := range lights {
 			toLight := l.Position.Sub(center)
+
+			// No need to deal with lights too far away
+			distSq := toLight.LengthSquared()
+			if distSq > l.Brightness * l.Brightness {
+				continue
+			}
+
 			dist := toLight.Length()
 			intensity += max(0, n.Dot(toLight.Normalize())) * falloff(dist, l.Brightness)
 		}

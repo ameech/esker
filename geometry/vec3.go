@@ -57,7 +57,11 @@ func (v Vec3) Negate() Vec3 {
 }
 
 func (v Vec3) Length() float64 {
-	return math.Sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+	return math.Sqrt(v.LengthSquared())
+}
+
+func (v Vec3) LengthSquared() float64 {
+	return v.X * v.X + v.Y * v.Y + v.Z * v.Z
 }
 
 func (v Vec3) MulScalar(k float64) Vec3 {
