@@ -2,12 +2,15 @@ package render
 
 import (
 	"math"
+
+	"forge.meech.cloud/ameech/esker/texture"
 )
 
 type Framebuffer struct {
 	Width, Height int
 	Pixels        []byte // RGBA, len = Width*Height*4
 	DepthBuffer []float64
+	emptyDepthBuffer []float64
 }
 
 func NewFramebuffer(width, height int) *Framebuffer {
@@ -16,6 +19,7 @@ func NewFramebuffer(width, height int) *Framebuffer {
 		Height: height,
 		Pixels: make([]byte, width*height*4),
 		DepthBuffer: make([]float64, width*height),
+		emptyDepthBuffer: make([]float64, width*height),
 	}
 }
 
@@ -29,11 +33,7 @@ func (f *Framebuffer) SetPixel(x, y int, r, g, b uint8) {
 
 func (f *Framebuffer) Clear() {
 	clear(f.Pixels)
-	// clear(f.DepthBuffer)
-
-	for i := range f.DepthBuffer {
-    	f.DepthBuffer[i] = math.Inf(-1)
-	}
+	copy(f.DepthBuffer, f.emptyDepthBuffer)
 }
 
 // Bresenham Algorithim
@@ -84,7 +84,7 @@ func (f *Framebuffer) DrawWireTriangle(x0, y0, x1, y1, x2, y2 int, r, g, b uint8
 
 func (f *Framebuffer) DrawTriangle(
 	sA, sB, sC ScreenVertex,
-	texture *Texture,
+	texture *texture.Texture,
 	light float64,
 ) {
 	minX := min(sA.X, sB.X, sC.X)
@@ -101,6 +101,7 @@ func (f *Framebuffer) DrawTriangle(
 	if area >= 0 {
 		return
 	}
+	invArea := 1 / float64(area)
 
 	w0 := edge(sB.X, sB.Y, sC.X, sC.Y, minX, minY)
 	w1 := edge(sC.X, sC.Y, sA.X, sA.Y, minX, minY)
@@ -109,12 +110,9 @@ func (f *Framebuffer) DrawTriangle(
 	xStep0, xStep1, xStep2 := -(sC.Y - sB.Y), -(sA.Y - sC.Y), -(sB.Y - sA.Y)
 	yStep0, yStep1, yStep2 := sC.X-sB.X, sA.X-sC.X, sB.X-sA.X
 
-	shade := func(c uint8) uint8 {
-	    v := float64(c) * (ambient + 0.85 * light)
-	    if v > 255 {
-	        v = 255
-	    }
-	    return uint8(v)
+	lum := ambient + 0.85 * light
+	if lum > 1 {
+		lum = 1
 	}
 
 	// Not sure this is better!
@@ -125,9 +123,9 @@ func (f *Framebuffer) DrawTriangle(
 			idx := y*f.Width + x
 
 			if (rw0 <= 0 && rw1 <= 0 && rw2 <= 0) {
-				b0 := float64(rw0) / float64(area)
-				b1 := float64(rw1) / float64(area)
-				b2 := float64(rw2) / float64(area)
+				b0 := float64(rw0) * invArea
+				b1 := float64(rw1) * invArea
+				b2 := float64(rw2) * invArea
 				z := b0*sA.InvW + b1*sB.InvW + b2*sC.InvW
 
 				if z > f.DepthBuffer[idx] {
@@ -136,12 +134,13 @@ func (f *Framebuffer) DrawTriangle(
 					u := uw / z
 					v := vw / z
 
-					r, g, b := uint8(188), uint8(19), uint8(254)
-					if texture != nil {
-						r, g, b = texture.Sample(u, v)
-					}
+					r, g, b := texture.Sample(u, v)
 
-					f.SetPixel(x, y, shade(r), shade(g), shade(b))
+					f.SetPixel(x, y,
+					    uint8(float64(r)*lum),
+					    uint8(float64(g)*lum),
+					    uint8(float64(b)*lum),
+					)
 
 					f.DepthBuffer[idx] = z
 				}

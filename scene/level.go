@@ -9,6 +9,7 @@ import (
 
 	"forge.meech.cloud/ameech/esker/geometry"
 	"forge.meech.cloud/ameech/esker/parsing"
+	"forge.meech.cloud/ameech/esker/texture"
 )
 
 const (
@@ -121,7 +122,7 @@ func isSolid(b parsing.Brush) bool {
 // LevelFromMap builds renderable geometry from the world brushes of a parsed
 // map. Brush entities (doors, platforms, triggers) are skipped — they need
 // their own handling rather than being baked into the world.
-func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
+func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Level, error) {
 	var nodes []Node
 	var lights []Light
 
@@ -157,7 +158,7 @@ func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 				continue
 			}
 
-			mesh, err := BrushToMesh(brush)
+			mesh, err := BrushToMesh(brush, textureCache)
 			if err != nil {
 				// A degenerate brush is not worth failing the whole load over.
 				continue
@@ -200,7 +201,7 @@ func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 // is a point where three of those planes meet, so we solve every triple,
 // discard the intersections that fall outside the brush, then reassemble the
 // survivors into faces.
-func BrushToMesh(b parsing.Brush) (*Mesh, error) {
+func BrushToMesh(b parsing.Brush, textureCache *texture.TextureCache) (*Mesh, error) {
 	if len(b.Faces) < 4 {
 		return nil, fmt.Errorf("brush needs at least 4 faces, got %d", len(b.Faces))
 	}
@@ -276,9 +277,12 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 		for t := 1; t < len(onFace)-1; t++ {
 			idx := [3]int{onFace[0], onFace[t], onFace[t+1]}
 
+			textureName := strings.ToLower(b.Faces[pi].Texture)
+
 			mesh.Faces = append(mesh.Faces, idx)
 			mesh.Groups = append(mesh.Groups, pi)
-			mesh.Textures = append(mesh.Textures, strings.ToLower(b.Faces[pi].Texture))
+			mesh.Textures = append(mesh.Textures, textureName)
+			mesh.TextureRefs = append(mesh.TextureRefs, textureCache.Get(textureName))
 
 			var uvs [3]geometry.Vec2
 			for k, vi := range idx {

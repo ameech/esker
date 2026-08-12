@@ -1,52 +1,11 @@
-package render
+package texture
 
 import (
 	"image"
 	"image/draw"
 	"image/png"
 	"os"
-	"path/filepath"
 )
-
-type TextureCache struct {
-	path string
-	textures map[string]*Texture
-	missing *Texture
-}
-
-func NewTextureCache(path string) *TextureCache {
-	textures := make(map[string]*Texture)
-
-	pix := make([]byte, 64*64*4)
-	for i := 0; i < len(pix); i += 4 {
-		pix[i], pix[i+1], pix[i+2], pix[i+3] = 255, 0, 255, 255
-	}
-
-	return &TextureCache{
-		path: path,
-		textures: textures,
-		missing: &Texture{
-			Width: 64,
-			Height: 64,
-			Pix: pix,
-		},
-	}
-}
-
-func (tc *TextureCache) Get(name string) *Texture {
-	if t, ok := tc.textures[name]; ok {
-		return t
-	}
-
-	t, err := loadPNG(filepath.Join(tc.path, name + ".png"))
-	if err != nil {
-		t = tc.missing
-	}
-
-	tc.textures[name] = t // cache the miss too, so you don't retry every frame
-
-	return t
-}
 
 type Texture struct {
     Width, Height int

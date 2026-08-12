@@ -11,6 +11,7 @@ import (
 	"forge.meech.cloud/ameech/esker/parsing"
 	"forge.meech.cloud/ameech/esker/render"
 	"forge.meech.cloud/ameech/esker/scene"
+	"forge.meech.cloud/ameech/esker/texture"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -20,7 +21,6 @@ type Game struct {
 	Viewport    render.Viewport
 	Player scene.Player
 	Level *scene.Level
-	TextureCache *render.TextureCache
 }
 
 func (g *Game) Update() error {
@@ -43,7 +43,6 @@ func (g *Game) Update() error {
 			mvp,
 			g.Level.Lights,
 			0.1,
-			g.TextureCache,
 		)
 	}
 
@@ -76,7 +75,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	level, err := scene.LevelFromMap(parsedMap)
+	textureCache := texture.NewTextureCache("fixtures/textures")
+
+	level, err := scene.LevelFromMap(parsedMap, textureCache)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -110,7 +111,6 @@ func main() {
 			},
 		},
 		Level: level,
-		TextureCache: render.NewTextureCache("fixtures/textures"),
 	}
 
 	ebiten.SetCursorMode(ebiten.CursorModeCaptured)

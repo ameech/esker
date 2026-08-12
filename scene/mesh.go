@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"forge.meech.cloud/ameech/esker/geometry"
+	"forge.meech.cloud/ameech/esker/texture"
 )
 
 type Mesh struct {
@@ -16,6 +17,7 @@ type Mesh struct {
 	Groups   []int
 	UVs   	 [][3]geometry.Vec2
 	Textures []string
+	TextureRefs []*texture.Texture
 }
 
 func CreateMeshFromObj(filename string) Mesh {

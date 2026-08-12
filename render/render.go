@@ -25,7 +25,6 @@ func RenderMesh(
 	model, mvp geometry.Mat4,
 	lights []scene.Light,
 	near float64,
-	textureCache *TextureCache,
 ) {
 	for i, face := range m.Faces {
 		v0 := m.Vertices[face[0]]
@@ -61,7 +60,7 @@ func RenderMesh(
 		b := ClipVertex{Position: mvp.MulVec4(v1.Point()), UV: m.UVs[i][1]}
 		c := ClipVertex{Position: mvp.MulVec4(v2.Point()), UV: m.UVs[i][2]}
 
-		texture := textureCache.Get(m.Textures[i])
+		texture := m.TextureRefs[i]
 
 		for _, tri := range clipNear(a, b, c, near) {
 			svA := vp.ToScreen(tri[0])
