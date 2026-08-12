@@ -6,7 +6,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 type TextureCache struct {
@@ -35,10 +34,6 @@ func NewTextureCache(path string) *TextureCache {
 }
 
 func (tc *TextureCache) Get(name string) *Texture {
-	name = strings.ToLower(name)
-
-	// fmt.Println(name)
-	//
 	if t, ok := tc.textures[name]; ok {
 		return t
 	}

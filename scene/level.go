@@ -278,7 +278,7 @@ func BrushToMesh(b parsing.Brush) (*Mesh, error) {
 
 			mesh.Faces = append(mesh.Faces, idx)
 			mesh.Groups = append(mesh.Groups, pi)
-			mesh.Textures = append(mesh.Textures, b.Faces[pi].Texture)
+			mesh.Textures = append(mesh.Textures, strings.ToLower(b.Faces[pi].Texture))
 
 			var uvs [3]geometry.Vec2
 			for k, vi := range idx {
