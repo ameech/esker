@@ -7,7 +7,7 @@ import (
 	"forge.meech.cloud/ameech/esker/scene"
 )
 
-const ambient = 0.15
+const ambient = 0.25
 
 type Point struct {
 	X, Y int
@@ -25,6 +25,7 @@ func RenderMesh(
 	model, mvp geometry.Mat4,
 	lights []scene.Light,
 	near float64,
+	textureCache *TextureCache,
 ) {
 	for i, face := range m.Faces {
 		v0 := m.Vertices[face[0]]
@@ -56,29 +57,18 @@ func RenderMesh(
 
 		intensity = min(1, intensity)
 
-		shade := func(c uint8) uint8 {
-		    v := float64(c) * (ambient + 0.85*intensity)
-		    if v > 255 {
-		        v = 255
-		    }
-		    return uint8(v)
-		}
-
 		a := ClipVertex{Position: mvp.MulVec4(v0.Point()), UV: m.UVs[i][0]}
 		b := ClipVertex{Position: mvp.MulVec4(v1.Point()), UV: m.UVs[i][1]}
 		c := ClipVertex{Position: mvp.MulVec4(v2.Point()), UV: m.UVs[i][2]}
 
-		fcr, fcg, fcb := faceColor(i)
-		if len(m.Textures) > 0 {
-			fcr, fcg, fcb = faceColor(nameHash(m.Textures[i]))
-		}
+		texture := textureCache.Get(m.Textures[i])
 
 		for _, tri := range clipNear(a, b, c, near) {
 			svA := vp.ToScreen(tri[0])
 			svB := vp.ToScreen(tri[1])
 			svC := vp.ToScreen(tri[2])
 
-			fb.DrawTriangle(svA, svB, svC, shade(fcr), shade(fcg), shade(fcb))
+			fb.DrawTriangle(svA, svB, svC, texture, intensity)
 		}
 	}
 }

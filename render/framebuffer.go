@@ -84,7 +84,8 @@ func (f *Framebuffer) DrawWireTriangle(x0, y0, x1, y1, x2, y2 int, r, g, b uint8
 
 func (f *Framebuffer) DrawTriangle(
 	sA, sB, sC ScreenVertex,
-	r, g, b uint8,
+	texture *Texture,
+	light float64,
 ) {
 	minX := min(sA.X, sB.X, sC.X)
 	maxX := max(sA.X, sB.X, sC.X)
@@ -108,6 +109,14 @@ func (f *Framebuffer) DrawTriangle(
 	xStep0, xStep1, xStep2 := -(sC.Y - sB.Y), -(sA.Y - sC.Y), -(sB.Y - sA.Y)
 	yStep0, yStep1, yStep2 := sC.X-sB.X, sA.X-sC.X, sB.X-sA.X
 
+	shade := func(c uint8) uint8 {
+	    v := float64(c) * (ambient + 0.85 * light)
+	    if v > 255 {
+	        v = 255
+	    }
+	    return uint8(v)
+	}
+
 	// Not sure this is better!
 	for y := minY; y <= maxY; y++ {
 		rw0, rw1, rw2 := w0, w1, w2
@@ -127,13 +136,12 @@ func (f *Framebuffer) DrawTriangle(
 					u := uw / z
 					v := vw / z
 
-					// sample here
-					tile := (int(math.Floor(u/16)) + int(math.Floor(v/16))) & 1
-					shade := uint8(200)
-					if tile == 1 {
-						shade = 100
+					r, g, b := uint8(188), uint8(19), uint8(254)
+					if texture != nil {
+						r, g, b = texture.Sample(u, v)
 					}
-					f.SetPixel(x, y, shade, shade, shade)
+
+					f.SetPixel(x, y, shade(r), shade(g), shade(b))
 
 					f.DepthBuffer[idx] = z
 				}

@@ -20,6 +20,7 @@ type Game struct {
 	Viewport    render.Viewport
 	Player scene.Player
 	Level *scene.Level
+	TextureCache *render.TextureCache
 }
 
 func (g *Game) Update() error {
@@ -42,6 +43,7 @@ func (g *Game) Update() error {
 			mvp,
 			g.Level.Lights,
 			0.1,
+			g.TextureCache,
 		)
 	}
 
@@ -108,6 +110,7 @@ func main() {
 			},
 		},
 		Level: level,
+		TextureCache: render.NewTextureCache("fixtures/textures"),
 	}
 
 	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
