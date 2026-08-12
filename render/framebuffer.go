@@ -106,27 +106,40 @@ func (f *Framebuffer) DrawTriangle(
 		return
 	}
 
+	w0 := edge(x1, y1, x2, y2, minX, minY)
+	w1 := edge(x2, y2, x0, y0, minX, minY)
+	w2 := edge(x0, y0, x1, y1, minX, minY)
+
+	xStep0, xStep1, xStep2 := -(y2 - y1), -(y0 - y2), -(y1 - y0)
+	yStep0, yStep1, yStep2 := x2-x1, x0-x2, x1-x0
+
 	// Not sure this is better!
-	for x := minX; x <= maxX; x++ {
-		for y := minY; y <= maxY; y++ {
+	for y := minY; y <= maxY; y++ {
+		rw0, rw1, rw2 := w0, w1, w2
+
+		for x := minX; x <= maxX; x++ {
 			idx := y*f.Width + x
 
-			w0 := edge(x1, y1, x2, y2, x, y)
-			w1 := edge(x2, y2, x0, y0, x, y)
-			w2 := edge(x0, y0, x1, y1, x, y)
-
-			if (w0 <= 0 && w1 <= 0 && w2 <= 0) {
-				b0 := float64(w0) / float64(area)
-				b1 := float64(w1) / float64(area)
-				b2 := float64(w2) / float64(area)
+			if (rw0 <= 0 && rw1 <= 0 && rw2 <= 0) {
+				b0 := float64(rw0) / float64(area)
+				b1 := float64(rw1) / float64(area)
+				b2 := float64(rw2) / float64(area)
 				z := b0*z0 + b1*z1 + b2*z2
 
-				if z > float64(f.DepthBuffer[idx]) {
+				if z > f.DepthBuffer[idx] {
 					f.SetPixel(x, y, r, g, b)
 					f.DepthBuffer[idx] = z
 				}
 			}
+
+			rw0 += xStep0
+			rw1 += xStep1
+			rw2 += xStep2
 		}
+
+		w0 += yStep0
+		w1 += yStep1
+		w2 += yStep2
 	}
 }
 

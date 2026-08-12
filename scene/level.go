@@ -39,6 +39,7 @@ type Collider struct {
 type Light struct {
 	Position geometry.Vec3
 	Brightness float64
+	BrightnessSquared float64
 }
 
 type Level struct {
@@ -134,13 +135,16 @@ func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 				brightness = 200
 			}
 
+			scaledBrightness := float64(brightness) / quakeScale
+
 			lights = append(lights, Light{
 				Position: quakeToEsker(geometry.Vec3{
 					X: x,
 					Y: y,
 					Z: z,
 				}),
-				Brightness: float64(brightness) / quakeScale,
+				Brightness: scaledBrightness,
+				BrightnessSquared: scaledBrightness * scaledBrightness,
 			})
 		}
 

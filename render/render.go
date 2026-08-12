@@ -38,8 +38,9 @@ func RenderMesh(
 			toLight := l.Position.Sub(center)
 
 			// No need to deal with lights too far away
-			distSq := toLight.LengthSquared()
-			if distSq > l.Brightness * l.Brightness {
+			// Inlining length squared to optimize slightly
+			distSq := toLight.X * toLight.X + toLight.Y * toLight.Y + toLight.Z * toLight.Z
+			if distSq > l.BrightnessSquared {
 				continue
 			}
 
