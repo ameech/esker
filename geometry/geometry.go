@@ -59,3 +59,7 @@ func Scaling(k Vec3) Mat4 {
 		{0, 0, 0, 1},
 	}
 }
+
+func ScalarLerp(a, b, t float64) float64 {
+	return a + ((b - a) * t)
+}

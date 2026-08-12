@@ -59,10 +59,11 @@ func (l *Level) GenerateColliders() {
     }
 }
 
-func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool) {
+func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool, bool) {
 	// Not sure if this does anything
 	r := radius + skin
 
+	pushed := false
     grounded := false
     for range 4 {
         for _, c := range l.Colliders {
@@ -84,10 +85,11 @@ func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool)
             if best.Normal.Y > 0.7 {
                 grounded = true
             }
+            pushed = true
         }
     }
 
-    return pos, grounded
+    return pos, grounded, pushed
 }
 
 // nonSolidTextures mark brushes that exist for the compiler or the physics
