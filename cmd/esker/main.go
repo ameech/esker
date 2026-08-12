@@ -20,19 +20,10 @@ type Game struct {
 	Viewport    render.Viewport
 	Player scene.Player
 	Level *scene.Level
-
-	lightAngle float64
 }
 
 func (g *Game) Update() error {
 	g.Framebuffer.Clear()
-
-	g.lightAngle += 0.02
-	light := geometry.Vec3{
-	    X: 0.3,
-	    Y: -1,
-	    Z: 0.2,
-	}.Normalize()
 
 	g.Player.Update(g.Level)
 
@@ -49,7 +40,7 @@ func (g *Game) Update() error {
 			g.Level.Nodes[i].Mesh,
 			g.Level.Nodes[i].ModelMatrix(),
 			mvp,
-			light,
+			g.Level.Lights,
 			0.1,
 		)
 	}

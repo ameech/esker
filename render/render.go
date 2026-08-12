@@ -7,6 +7,8 @@ import (
 	"forge.meech.cloud/ameech/esker/scene"
 )
 
+const ambient = 0.15
+
 type Point struct {
 	X, Y int
 }
@@ -16,7 +18,7 @@ func RenderMesh(
 	vp Viewport,
 	m *scene.Mesh,
 	model, mvp geometry.Mat4,
-	light geometry.Vec3,
+	lights []scene.Light,
 	near float64,
 ) {
 	for i, face := range m.Faces {
@@ -29,10 +31,24 @@ func RenderMesh(
 		e2 := v2.Sub(v0)
 		n := model.MulVec4(e1.Cross(e2).Dir()).Vec3Dir().Normalize()
 
-		intensity := max(0, n.Dot(light.Negate()))
+		// center := v0.Add(v1).Add(v2).MulScalar(1.0/3).Point().Vec3()  // world space!
+		center := model.MulVec4(v0.Add(v1).Add(v2).MulScalar(1.0/3).Point()).Vec3()
+
+		intensity := 0.0
+		for _, l := range lights {
+			toLight := l.Position.Sub(center)
+			dist := toLight.Length()
+			intensity += max(0, n.Dot(toLight.Normalize())) * falloff(dist, l.Brightness)
+		}
+
+		intensity = min(1, intensity)
 
 		shade := func(c uint8) uint8 {
-			return uint8(float64(c) * (0.8 + 0.85 * intensity))
+		    v := float64(c) * (ambient + 0.85*intensity)
+		    if v > 255 {
+		        v = 255
+		    }
+		    return uint8(v)
 		}
 
 		a := mvp.MulVec4(v0.Point())
@@ -52,6 +68,10 @@ func RenderMesh(
 			fb.DrawTriangle(ax, ay, az, bx, by, bz, cx, cy, cz, shade(fcr), shade(fcg), shade(fcb))
 		}
 	}
+}
+
+func falloff(distance, brightness float64) float64 {
+	return max(0, (brightness-distance)/brightness)
 }
 
 func faceColor(i int) (uint8, uint8, uint8) {

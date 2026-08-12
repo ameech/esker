@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	"forge.meech.cloud/ameech/esker/geometry"
@@ -35,9 +36,15 @@ type Collider struct {
     Planes []Plane
 }
 
+type Light struct {
+	Position geometry.Vec3
+	Brightness float64
+}
+
 type Level struct {
 	Nodes  []Node
 	Colliders []Collider
+	Lights []Light
 }
 
 func (l *Level) GenerateColliders() {
@@ -115,9 +122,28 @@ func isSolid(b parsing.Brush) bool {
 // their own handling rather than being baked into the world.
 func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 	var nodes []Node
-
+	var lights []Light
 
 	for _, entity := range mf.Entities {
+		if entity.Properties["classname"] == "light" {
+			var x, y, z float64
+			fmt.Sscanf(entity.Properties["origin"], "%f %f %f", &x, &y, &z)
+
+			brightness, err := strconv.Atoi(entity.Properties["light"])
+			if err != nil {
+				brightness = 200
+			}
+
+			lights = append(lights, Light{
+				Position: quakeToEsker(geometry.Vec3{
+					X: x,
+					Y: y,
+					Z: z,
+				}),
+				Brightness: float64(brightness) / quakeScale,
+			})
+		}
+
 		if entity.Properties["classname"] != "worldspawn" {
 			continue
 		}
@@ -154,7 +180,10 @@ func LevelFromMap(mf *parsing.MapFile) (*Level, error) {
 		return nil, fmt.Errorf("map contained no renderable world brushes")
 	}
 
-	level := &Level{Nodes: nodes}
+	level := &Level{
+		Nodes: nodes,
+		Lights: lights,
+	}
 	level.GenerateColliders()
 
 	return level, nil
@@ -305,4 +334,12 @@ func sortAroundNormal(idx []int, verts []geometry.Vec3, normal geometry.Vec3) {
 		rb := verts[idx[b]].Sub(centroid)
 		return math.Atan2(ra.Dot(v), ra.Dot(u)) < math.Atan2(rb.Dot(v), rb.Dot(u))
 	})
+}
+
+func quakeToEsker(v geometry.Vec3) geometry.Vec3 {
+    return geometry.Vec3{
+        X: v.X / quakeScale,
+        Y: v.Z / quakeScale,
+        Z: -v.Y / quakeScale,
+    }
 }
