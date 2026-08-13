@@ -94,5 +94,6 @@ MIT
 
 ## Screenshots
 
-![interior][screenshots/interior.png]
-![exterior][screenshots/exterior.png]
+![interior shot](screenshots/interior.png 'interior')
+
+![exterior shot](screenshots/exterior.png 'exterior')
