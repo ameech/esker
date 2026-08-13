@@ -91,3 +91,8 @@ Each milestone puts something on screen.
 ## License
 
 MIT
+
+## Screenshots
+
+![interior][./screenshots/interior.png]
+![exterior][./screenshots/exterior.png]
