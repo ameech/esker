@@ -149,9 +149,34 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 			})
 		}
 
-		if entity.Properties["classname"] != "worldspawn" {
+		// if entity.Properties["classname"] != "worldspawn" && entity.Properties["classname"] != "func_button" {
+		allowedClassNames := []string{
+			"worldspawn",
+			"func_button",
+			// "func_door",
+			"func_plat",
+			"func_door_secret",
+			"trigger_once",
+		}
+		allowed := false
+
+		for _, acn := range allowedClassNames {
+			if entity.Properties["classname"] == acn {
+				allowed = true
+				continue
+			}
+
+		}
+
+		fmt.Println(entity.Properties["classname"])
+
+		if !allowed {
 			continue
 		}
+
+		// if entity.Properties["classname"] != "worldspawn" {
+		// 	continue
+		// }
 
 		for _, brush := range entity.Brushes {
 			if !isSolid(brush) {
