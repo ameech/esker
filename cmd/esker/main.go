@@ -3,24 +3,30 @@ package main
 import (
 	"fmt"
 	"log"
-
 	"net/http"
+
 	_ "net/http/pprof"
 
-	"forge.meech.cloud/ameech/esker/geometry"
-	"forge.meech.cloud/ameech/esker/parsing"
-	"forge.meech.cloud/ameech/esker/render"
-	"forge.meech.cloud/ameech/esker/scene"
-	"forge.meech.cloud/ameech/esker/texture"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
+	"forge.meech.cloud/ameech/esker/engine/parsing"
+	"forge.meech.cloud/ameech/esker/engine/render"
+	"forge.meech.cloud/ameech/esker/engine/scene"
+	"forge.meech.cloud/ameech/esker/engine/texture"
 	"github.com/hajimehoshi/ebiten/v2"
+)
+
+const (
+	width          = 1280
+	height         = 960
+	ticksPerSecond = 60
 )
 
 type Game struct {
 	TPS         int
 	Framebuffer *render.Framebuffer
 	Viewport    render.Viewport
-	Player scene.Player
-	Level *scene.Level
+	Player      scene.Player
+	Level       *scene.Level
 }
 
 func (g *Game) Update() error {
@@ -29,8 +35,8 @@ func (g *Game) Update() error {
 	g.Player.Update(g.Level)
 
 	vp := geometry.
-	    Perspective(g.Player.Camera.Perspective).
-	    MulMat4(g.Player.Camera.ViewMatrix())
+		Perspective(g.Player.Camera.Perspective).
+		MulMat4(g.Player.Camera.ViewMatrix())
 
 	for i := range g.Level.Nodes {
 		mvp := vp.MulMat4(g.Level.Nodes[i].ModelMatrix())
@@ -58,10 +64,6 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeigh
 }
 
 func main() {
-	width := 1280
-	height := 960
-	ticksPerSecond := 60
-
 	// http://localhost:6060/debug/pprof/
 	go func() {
 		log.Println(http.ListenAndServe("localhost:6060", nil))
@@ -84,17 +86,17 @@ func main() {
 
 	playerSpawn := geometry.Vec3{X: 0, Y: 0, Z: 0}
 	for _, entity := range parsedMap.Entities {
-	    if entity.Properties["classname"] != "info_player_start" {
-	        continue
-	    }
+		if entity.Properties["classname"] != "info_player_start" {
+			continue
+		}
 
 		var x, y, z float64
 		fmt.Sscanf(entity.Properties["origin"], "%f %f %f", &x, &y, &z)
 
 		playerSpawn = geometry.Vec3{
-		    X: x / 32,
-		    Y: z / 32,
-		    Z: -y / 32,
+			X: x / 32,
+			Y: z / 32,
+			Z: -y / 32,
 		}
 	}
 

@@ -1,16 +1,16 @@
 package scene
 
-import "forge.meech.cloud/ameech/esker/geometry"
+import "forge.meech.cloud/ameech/esker/engine/geometry"
 
 type Updater interface {
 	Update()
 }
 
 type Node struct {
-	Mesh *Mesh
+	Mesh     *Mesh
 	Position geometry.Vec3
 	Rotation geometry.Vec3
-	Scale geometry.Vec3
+	Scale    geometry.Vec3
 	Children []*Node
 }
 

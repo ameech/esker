@@ -3,8 +3,8 @@ package render
 import (
 	"hash/fnv"
 
-	"forge.meech.cloud/ameech/esker/geometry"
-	"forge.meech.cloud/ameech/esker/scene"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
+	"forge.meech.cloud/ameech/esker/engine/scene"
 )
 
 const ambient = 0.25
@@ -15,7 +15,7 @@ type Point struct {
 
 type ClipVertex struct {
 	Position geometry.Vec4
-	UV geometry.Vec2
+	UV       geometry.Vec2
 }
 
 func RenderMesh(
@@ -36,14 +36,14 @@ func RenderMesh(
 		e2 := v2.Sub(v0)
 		n := model.MulVec4(e1.Cross(e2).Dir()).Vec3Dir().Normalize()
 
-		center := model.MulVec4(v0.Add(v1).Add(v2).MulScalar(1.0/3).Point()).Vec3()
+		center := model.MulVec4(v0.Add(v1).Add(v2).MulScalar(1.0 / 3).Point()).Vec3()
 
 		intensity := 0.0
 		for _, l := range lights {
 			toLight := l.Position.Sub(center)
 
 			// Inlining length squared to optimize slightly
-			distSq := toLight.X * toLight.X + toLight.Y * toLight.Y + toLight.Z * toLight.Z
+			distSq := toLight.X*toLight.X + toLight.Y*toLight.Y + toLight.Z*toLight.Z
 
 			// No need to deal with lights too far away
 			if distSq > l.BrightnessSquared {
@@ -77,8 +77,8 @@ func falloff(distance, brightness float64) float64 {
 }
 
 func faceColor(i int) (uint8, uint8, uint8) {
-    h := uint32(i)*2654435761 // Knuth's multiplicative hash
-    return uint8(h>>16)/2 + 64, uint8(h>>8)/2 + 64, uint8(h)/2 + 64
+	h := uint32(i) * 2654435761 // Knuth's multiplicative hash
+	return uint8(h>>16)/2 + 64, uint8(h>>8)/2 + 64, uint8(h)/2 + 64
 }
 
 func clipNear(a, b, c ClipVertex, near float64) [][3]ClipVertex {
@@ -86,8 +86,8 @@ func clipNear(a, b, c ClipVertex, near float64) [][3]ClipVertex {
 	inside := [3]bool{a.Position.W > near, b.Position.W > near, c.Position.W > near}
 
 	rotate := func() {
-	    v = [3]ClipVertex{v[1], v[2], v[0]}
-	    inside = [3]bool{inside[1], inside[2], inside[0]}
+		v = [3]ClipVertex{v[1], v[2], v[0]}
+		inside = [3]bool{inside[1], inside[2], inside[0]}
 	}
 
 	count := 0
@@ -98,59 +98,59 @@ func clipNear(a, b, c ClipVertex, near float64) [][3]ClipVertex {
 	}
 
 	switch count {
-		case 0:
-			return nil
-		case 3:
-			return [][3]ClipVertex{{a, b, c}}
-		case 1:
-			for !inside[0] {
-				rotate()
-			}
+	case 0:
+		return nil
+	case 3:
+		return [][3]ClipVertex{{a, b, c}}
+	case 1:
+		for !inside[0] {
+			rotate()
+		}
 
-			t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
-			t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
+		t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
+		t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
 
-			return [][3]ClipVertex{
-				{
-					v[0],
-					lerpVertex(v[0], v[1], t1),
-					lerpVertex(v[0], v[2], t2),
-				},
-			}
-		case 2:
-			for inside[0] {
-				rotate()
-			}
+		return [][3]ClipVertex{
+			{
+				v[0],
+				lerpVertex(v[0], v[1], t1),
+				lerpVertex(v[0], v[2], t2),
+			},
+		}
+	case 2:
+		for inside[0] {
+			rotate()
+		}
 
-			t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
-			t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
+		t1 := (near - v[0].Position.W) / (v[1].Position.W - v[0].Position.W)
+		t2 := (near - v[0].Position.W) / (v[2].Position.W - v[0].Position.W)
 
-			p1 := lerpVertex(v[0], v[1], t1)  // crossing on v[0]→v[1]
-			p2 := lerpVertex(v[0], v[2], t2)  // crossing on v[0]→v[2]
+		p1 := lerpVertex(v[0], v[1], t1) // crossing on v[0]→v[1]
+		p2 := lerpVertex(v[0], v[2], t2) // crossing on v[0]→v[2]
 
-			// Surviving quad has corners: v[1] v[2], p1, p2
-			return [][3]ClipVertex{
-				{
-					v[1],
-					v[2],
-					p2,
-				},
-				{
-					v[1],
-					p2,
-					p1,
-				},
-			}
-		default:
-			return nil
+		// Surviving quad has corners: v[1] v[2], p1, p2
+		return [][3]ClipVertex{
+			{
+				v[1],
+				v[2],
+				p2,
+			},
+			{
+				v[1],
+				p2,
+				p1,
+			},
+		}
+	default:
+		return nil
 	}
 }
 
 func lerpVertex(a, b ClipVertex, t float64) ClipVertex {
-    return ClipVertex{
-        Position: geometry.Lerp(a.Position, b.Position, t),
-        UV:  a.UV.Add(b.UV.Sub(a.UV).Scale(t)),
-    }
+	return ClipVertex{
+		Position: geometry.Lerp(a.Position, b.Position, t),
+		UV:       a.UV.Add(b.UV.Sub(a.UV).Scale(t)),
+	}
 }
 
 func nameHash(s string) int {

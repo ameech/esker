@@ -1,20 +1,20 @@
 package scene
 
-import "forge.meech.cloud/ameech/esker/geometry"
+import "forge.meech.cloud/ameech/esker/engine/geometry"
 
 func NewRoom(w, h, d float64) Mesh {
 	hw, hh, hd := w/2, h/2, d/2
 
 	return Mesh{
 		Vertices: []geometry.Vec3{
-		    {-hw, -hh, -hd}, // 0
-		    { hw, -hh, -hd}, // 1
-		    { hw,  hh, -hd}, // 2
-		    {-hw,  hh, -hd}, // 3
-		    {-hw, -hh,  hd}, // 4
-		    { hw, -hh,  hd}, // 5
-		    { hw,  hh,  hd}, // 6
-		    {-hw,  hh,  hd}, // 7
+			{-hw, -hh, -hd}, // 0
+			{hw, -hh, -hd},  // 1
+			{hw, hh, -hd},   // 2
+			{-hw, hh, -hd},  // 3
+			{-hw, -hh, hd},  // 4
+			{hw, -hh, hd},   // 5
+			{hw, hh, hd},    // 6
+			{-hw, hh, hd},   // 7
 		},
 		Faces: [][3]int{
 			{0, 1, 2}, {0, 2, 3}, // Left Wall

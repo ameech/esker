@@ -3,22 +3,22 @@ package render
 import (
 	"math"
 
-	"forge.meech.cloud/ameech/esker/texture"
+	"forge.meech.cloud/ameech/esker/engine/texture"
 )
 
 type Framebuffer struct {
-	Width, Height int
-	Pixels        []byte // RGBA, len = Width*Height*4
-	DepthBuffer []float64
+	Width, Height    int
+	Pixels           []byte // RGBA, len = Width*Height*4
+	DepthBuffer      []float64
 	emptyDepthBuffer []float64
 }
 
 func NewFramebuffer(width, height int) *Framebuffer {
 	return &Framebuffer{
-		Width:  width,
-		Height: height,
-		Pixels: make([]byte, width*height*4),
-		DepthBuffer: make([]float64, width*height),
+		Width:            width,
+		Height:           height,
+		Pixels:           make([]byte, width*height*4),
+		DepthBuffer:      make([]float64, width*height),
 		emptyDepthBuffer: make([]float64, width*height),
 	}
 }
@@ -110,7 +110,7 @@ func (f *Framebuffer) DrawTriangle(
 	xStep0, xStep1, xStep2 := -(sC.Y - sB.Y), -(sA.Y - sC.Y), -(sB.Y - sA.Y)
 	yStep0, yStep1, yStep2 := sC.X-sB.X, sA.X-sC.X, sB.X-sA.X
 
-	lum := ambient + 0.85 * light
+	lum := ambient + 0.85*light
 	if lum > 1 {
 		lum = 1
 	}
@@ -122,7 +122,7 @@ func (f *Framebuffer) DrawTriangle(
 		for x := minX; x <= maxX; x++ {
 			idx := y*f.Width + x
 
-			if (rw0 <= 0 && rw1 <= 0 && rw2 <= 0) {
+			if rw0 <= 0 && rw1 <= 0 && rw2 <= 0 {
 				b0 := float64(rw0) * invArea
 				b1 := float64(rw1) * invArea
 				b2 := float64(rw2) * invArea
@@ -137,9 +137,9 @@ func (f *Framebuffer) DrawTriangle(
 					r, g, b := texture.Sample(u, v)
 
 					f.SetPixel(x, y,
-					    uint8(float64(r)*lum),
-					    uint8(float64(g)*lum),
-					    uint8(float64(b)*lum),
+						uint8(float64(r)*lum),
+						uint8(float64(g)*lum),
+						uint8(float64(b)*lum),
 					)
 
 					f.DepthBuffer[idx] = z
@@ -158,5 +158,5 @@ func (f *Framebuffer) DrawTriangle(
 }
 
 func edge(ax, ay, bx, by, px, py int) int {
-    return (bx-ax)*(py-ay) - (by-ay)*(px-ax)
+	return (bx-ax)*(py-ay) - (by-ay)*(px-ax)
 }

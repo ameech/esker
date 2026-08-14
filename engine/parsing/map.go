@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"forge.meech.cloud/ameech/esker/geometry"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
 )
 
 type MapFile struct {
@@ -24,8 +24,8 @@ type Brush struct {
 }
 
 type MapFace struct {
-	P1, P2, P3 geometry.Vec3
-	Texture    string
+	P1, P2, P3                                 geometry.Vec3
+	Texture                                    string
 	UOffset, VOffset, Rotation, UScale, VScale float64
 }
 
@@ -168,15 +168,15 @@ func parseFace(fields []string) (MapFace, error) {
 	}
 
 	return MapFace{
-		P1: p1,
-		P2: p2,
-		P3: p3,
-		Texture: fields[15],
-		UOffset: uOffset,
-		VOffset: vOffset,
+		P1:       p1,
+		P2:       p2,
+		P3:       p3,
+		Texture:  fields[15],
+		UOffset:  uOffset,
+		VOffset:  vOffset,
 		Rotation: rotation,
-		UScale: uscale,
-		VScale: vscale,
+		UScale:   uscale,
+		VScale:   vscale,
 	}, nil
 }
 

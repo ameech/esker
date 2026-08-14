@@ -7,16 +7,16 @@ import (
 	"os"
 	"strings"
 
-	"forge.meech.cloud/ameech/esker/geometry"
-	"forge.meech.cloud/ameech/esker/texture"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
+	"forge.meech.cloud/ameech/esker/engine/texture"
 )
 
 type Mesh struct {
-	Vertices []geometry.Vec3
-	Faces    [][3]int
-	Groups   []int
-	UVs   	 [][3]geometry.Vec2
-	Textures []string
+	Vertices    []geometry.Vec3
+	Faces       [][3]int
+	Groups      []int
+	UVs         [][3]geometry.Vec2
+	Textures    []string
 	TextureRefs []*texture.Texture
 }
 
@@ -52,7 +52,7 @@ func CreateMeshFromObj(filename string) Mesh {
 				log.Fatalf("error during file scanning: %s", err)
 			}
 
-			faces = append(faces, [3]int{face[0]-1, face[1]-1, face[2]-1})
+			faces = append(faces, [3]int{face[0] - 1, face[1] - 1, face[2] - 1})
 		}
 	}
 
@@ -62,6 +62,6 @@ func CreateMeshFromObj(filename string) Mesh {
 
 	return Mesh{
 		Vertices: vertices,
-		Faces: faces,
+		Faces:    faces,
 	}
 }

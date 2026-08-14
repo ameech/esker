@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"forge.meech.cloud/ameech/esker/geometry"
-	"forge.meech.cloud/ameech/esker/parsing"
-	"forge.meech.cloud/ameech/esker/texture"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
+	"forge.meech.cloud/ameech/esker/engine/parsing"
+	"forge.meech.cloud/ameech/esker/engine/texture"
 )
 
 const (
@@ -34,38 +34,38 @@ type Plane struct {
 }
 
 type Collider struct {
-    Planes []Plane
+	Planes []Plane
 }
 
 type Light struct {
-	Position geometry.Vec3
-	Brightness float64
+	Position          geometry.Vec3
+	Brightness        float64
 	BrightnessSquared float64
 }
 
 type Level struct {
-	Nodes  []Node
+	Nodes     []Node
 	Colliders []Collider
-	Lights []Light
+	Lights    []Light
 }
 
 func (l *Level) GenerateColliders() {
-    l.Colliders = nil
-    for i := range l.Nodes {
-        n := l.Nodes[i]
-        model := n.ModelMatrix()
+	l.Colliders = nil
+	for i := range l.Nodes {
+		n := l.Nodes[i]
+		model := n.ModelMatrix()
 
-        var c Collider
-        for _, face := range n.Mesh.Faces {
-            v0 := model.MulVec4(n.Mesh.Vertices[face[0]].Point()).Vec3()
-            v1 := model.MulVec4(n.Mesh.Vertices[face[1]].Point()).Vec3()
-            v2 := model.MulVec4(n.Mesh.Vertices[face[2]].Point()).Vec3()
+		var c Collider
+		for _, face := range n.Mesh.Faces {
+			v0 := model.MulVec4(n.Mesh.Vertices[face[0]].Point()).Vec3()
+			v1 := model.MulVec4(n.Mesh.Vertices[face[1]].Point()).Vec3()
+			v2 := model.MulVec4(n.Mesh.Vertices[face[2]].Point()).Vec3()
 
-            normal := v1.Sub(v0).Cross(v2.Sub(v0)).Normalize()
-            c.Planes = append(c.Planes, Plane{Normal: normal, D: normal.Dot(v0)})
-        }
-        l.Colliders = append(l.Colliders, c)
-    }
+			normal := v1.Sub(v0).Cross(v2.Sub(v0)).Normalize()
+			c.Planes = append(c.Planes, Plane{Normal: normal, D: normal.Dot(v0)})
+		}
+		l.Colliders = append(l.Colliders, c)
+	}
 }
 
 func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool, bool) {
@@ -73,32 +73,32 @@ func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool,
 	r := radius + skin
 
 	pushed := false
-    grounded := false
-    for range 4 {
-        for _, c := range l.Colliders {
-            // Find the plane you're least deep into.
-            maxDist := math.Inf(-1)
-            var best Plane
-            for _, p := range c.Planes {
-                d := p.Normal.Dot(pos) - p.D
-                if d > maxDist {
-                    maxDist, best = d, p
-                }
-            }
+	grounded := false
+	for range 4 {
+		for _, c := range l.Colliders {
+			// Find the plane you're least deep into.
+			maxDist := math.Inf(-1)
+			var best Plane
+			for _, p := range c.Planes {
+				d := p.Normal.Dot(pos) - p.D
+				if d > maxDist {
+					maxDist, best = d, p
+				}
+			}
 
-            if maxDist > r {
-                continue // outside this brush entirely
-            }
+			if maxDist > r {
+				continue // outside this brush entirely
+			}
 
-            pos = pos.Add(best.Normal.MulScalar(r - maxDist))
-            if best.Normal.Y > 0.7 {
-                grounded = true
-            }
-            pushed = true
-        }
-    }
+			pos = pos.Add(best.Normal.MulScalar(r - maxDist))
+			if best.Normal.Y > 0.7 {
+				grounded = true
+			}
+			pushed = true
+		}
+	}
 
-    return pos, grounded, pushed
+	return pos, grounded, pushed
 }
 
 // nonSolidTextures mark brushes that exist for the compiler or the physics
@@ -144,7 +144,7 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 					Y: y,
 					Z: z,
 				}),
-				Brightness: scaledBrightness,
+				Brightness:        scaledBrightness,
 				BrightnessSquared: scaledBrightness * scaledBrightness,
 			})
 		}
@@ -211,7 +211,7 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 	}
 
 	level := &Level{
-		Nodes: nodes,
+		Nodes:  nodes,
 		Lights: lights,
 	}
 	level.GenerateColliders()
@@ -420,9 +420,9 @@ func sortAroundNormal(idx []int, verts []geometry.Vec3, normal geometry.Vec3) {
 }
 
 func quakeToEsker(v geometry.Vec3) geometry.Vec3 {
-    return geometry.Vec3{
-        X: v.X / quakeScale,
-        Y: v.Z / quakeScale,
-        Z: -v.Y / quakeScale,
-    }
+	return geometry.Vec3{
+		X: v.X / quakeScale,
+		Y: v.Z / quakeScale,
+		Z: -v.Y / quakeScale,
+	}
 }

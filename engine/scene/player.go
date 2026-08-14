@@ -1,17 +1,17 @@
 package scene
 
 import (
-	"forge.meech.cloud/ameech/esker/geometry"
+	"forge.meech.cloud/ameech/esker/engine/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
 const (
-	eyeHeight = 1.71
-	moveSpeed = 0.15
+	eyeHeight        = 1.71
+	moveSpeed        = 0.15
 	mouseSensitivity = 0.003
-	gravity = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
-	jumpImpulse = 0.20
+	gravity          = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
+	jumpImpulse      = 0.20
 
 	// stepHeight is how tall a ledge the player can walk up without jumping.
 	// Quake used 18 units; at 32 units to the meter that's a bit over half a meter,
@@ -22,32 +22,32 @@ const (
 type Player struct {
 	Node
 	Velocity geometry.Vec3
-	Half geometry.Vec3 // AABB half-extents
-	Camera *Camera
-	Mouse MouseLook
-	Radius float64
+	Half     geometry.Vec3 // AABB half-extents
+	Camera   *Camera
+	Mouse    MouseLook
+	Radius   float64
 	Grounded bool
 }
 
 func (p *Player) Update(level *Level) {
 	p.UpdateLook()
 
-    dir := p.inputDir()          // returns direction, doesn't move
-    p.handleJump()
+	dir := p.inputDir() // returns direction, doesn't move
+	p.handleJump()
 
-    p.Velocity.Y -= gravity
+	p.Velocity.Y -= gravity
 
-    p.moveHorizontal(level, dir.MulScalar(moveSpeed))
+	p.moveHorizontal(level, dir.MulScalar(moveSpeed))
 
-    p.Grounded = false
-    p.moveVertical(level, geometry.Vec3{Y: p.Velocity.Y})
+	p.Grounded = false
+	p.moveVertical(level, geometry.Vec3{Y: p.Velocity.Y})
 
-    target := p.Position.Add(geometry.Vec3{Y: eyeHeight})
-    p.Camera.Position = geometry.Vec3{
-        X: target.X,
-        Y: geometry.ScalarLerp(p.Camera.Position.Y, target.Y, 0.2),
-        Z: target.Z,
-    }
+	target := p.Position.Add(geometry.Vec3{Y: eyeHeight})
+	p.Camera.Position = geometry.Vec3{
+		X: target.X,
+		Y: geometry.ScalarLerp(p.Camera.Position.Y, target.Y, 0.2),
+		Z: target.Z,
+	}
 }
 
 func (p *Player) moveHorizontal(level *Level, dir geometry.Vec3) {
@@ -58,16 +58,16 @@ func (p *Player) moveHorizontal(level *Level, dir geometry.Vec3) {
 	flat, pushed := p.slide(level, p.Position, dir)
 
 	if !pushed || !p.Grounded {
-	    p.Position = flat
-	    return
+		p.Position = flat
+		return
 	}
 
 	raised := p.Position.Add(geometry.Vec3{Y: stepHeight})
 	stepped, _ := p.slide(level, raised, dir)
 
 	if p.horizontalDist(p.Position, stepped) > p.horizontalDist(p.Position, flat) {
-	    p.Position = stepped
-	    return
+		p.Position = stepped
+		return
 	}
 
 	p.Position = flat
@@ -92,21 +92,21 @@ func (p *Player) horizontalDist(a, b geometry.Vec3) float64 {
 }
 
 func (p *Player) moveVertical(level *Level, delta geometry.Vec3) {
-    p.Position = p.Position.Add(delta)
-    pos, grounded, _ := level.Resolve(p.Position, p.Radius)
-    p.Position = pos
-    if grounded {
-        p.Grounded = true
-        p.Velocity.Y = 0
-    }
+	p.Position = p.Position.Add(delta)
+	pos, grounded, _ := level.Resolve(p.Position, p.Radius)
+	p.Position = pos
+	if grounded {
+		p.Grounded = true
+		p.Velocity.Y = 0
+	}
 }
 
 func (p *Player) UpdateLook() {
- 	dx, dy := p.Mouse.Delta()
+	dx, dy := p.Mouse.Delta()
 
-    p.Rotation.Y -= float64(dx) * mouseSensitivity
-    p.Camera.Pitch(float64(dy) * mouseSensitivity)
-    p.Camera.Rotation.Y = p.Rotation.Y
+	p.Rotation.Y -= float64(dx) * mouseSensitivity
+	p.Camera.Pitch(float64(dy) * mouseSensitivity)
+	p.Camera.Rotation.Y = p.Rotation.Y
 }
 
 func (p *Player) handleJump() {
