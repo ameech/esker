@@ -6,6 +6,12 @@ func (k *kernel) define(name string, fn func(args []Value) (Value, error)) {
 	k.global.Define(name, Value{Kind: KindBuiltin, Ref: Builtin{Name: name, Fn: fn}})
 }
 
+// Define is the exported half of define, for hosts registering game builtins.
+// The internal install* groups keep using the lowercase one.
+func (k *kernel) Define(name string, fn func(args []Value) (Value, error)) {
+	k.define(name, fn)
+}
+
 // installBuiltins registers everything. Sub-installers are called from HERE and
 // nowhere else, so adding a new group means editing one list — NewKernel does
 // not need to know about them.

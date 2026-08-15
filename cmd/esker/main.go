@@ -66,7 +66,8 @@ func (g *Game) Update() error {
 
 	// 2. Apply effects — the only place scripts mutate engine state.
 	for _, effect := range effects {
-		effect.Execute()
+		//effect.Execute()
+		effect.Describe()
 	}
 
 	// 3. Simulate. Player.Update reads Speed etc., which tuning may have just

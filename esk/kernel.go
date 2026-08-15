@@ -42,6 +42,13 @@ type Kernel interface {
 	// loop can use this to freeze its own simulation too. Safe to call from
 	// the loop goroutine only.
 	Paused() bool
+	// Define registers a host builtin, which is how game code adds vocabulary
+	// this package knows nothing about. Call before the tick loop starts.
+	Define(name string, fn func(args []Value) (Value, error))
+	// Emit queues an effect. Only call this from inside a builtin registered
+	// with Define: it is safe because builtins only run inside Tick, on the
+	// loop goroutine.
+	Emit(Effect)
 }
 
 type kernel struct {
