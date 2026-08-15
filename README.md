@@ -94,6 +94,6 @@ MIT
 
 ## Screenshots
 
-![interior shot](engine/screenshots/interior.png 'interior')
+![interior shot](docs/screenshots/interior.png 'interior')
 
-![exterior shot](engine/screenshots/exterior.png 'exterior')
+![exterior shot](docs/screenshots/exterior.png 'exterior')

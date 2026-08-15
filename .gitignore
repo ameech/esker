@@ -1,1 +1,4 @@
 screenshot_*
+
+# `go build ./cmd/esker` drops the binary in the repo root.
+/esker

@@ -12,9 +12,10 @@ type Viewport struct {
 }
 
 type ScreenVertex struct {
-	X, Y int
-	InvW float64
-	UVW  geometry.Vec2 // uv/w
+	X, Y   int
+	InvW   float64
+	UVW    geometry.Vec2 // uv/w
+	LightW float64       // light/w
 }
 
 func NewViewport(fb *Framebuffer, halfExtent float64) Viewport {
@@ -36,10 +37,14 @@ func (vp Viewport) ToScreen(v ClipVertex) ScreenVertex {
 	sy := float64(vp.Height)/2 - ndcY*vp.Scale
 
 	// return int(sx), int(sy), invW, v.UV.MulScalar(invW)
+	// Light is divided through by w for the same reason the UVs are: linear
+	// interpolation in screen space is not linear across a perspective surface,
+	// and a long floor viewed at a grazing angle is exactly where that shows.
 	return ScreenVertex{
-		X:    int(sx),
-		Y:    int(sy),
-		InvW: invW,
-		UVW:  v.UV.Scale(invW),
+		X:      int(sx),
+		Y:      int(sy),
+		InvW:   invW,
+		UVW:    v.UV.Scale(invW),
+		LightW: v.Light * invW,
 	}
 }

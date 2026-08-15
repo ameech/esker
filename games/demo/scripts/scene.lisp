@@ -4,7 +4,9 @@
 ; twice and you get two players. That asymmetry is the reason to keep spawns in
 ; their own file. Use (reset-scene) below to restart deliberately.
 
-(load-map "maps/e1m1.bsp")
+; Resolved against this game directory's maps/, so the name is bare — a script
+; cannot reach outside the game it belongs to.
+(load-map "jrbase1.map")
 
 ; ---------------------------------------------------------------------------
 ; player
@@ -47,15 +49,67 @@
 ; the scene itself
 ; ---------------------------------------------------------------------------
 
-(define (build-scene)
+; Positions are in METERS, not Quake units. The engine is 1 unit = 1 meter and
+; converts map geometry on load, so a spawn written in map coordinates would put
+; things 32x too far out.
+;
+; Monsters come from the MAP, not from coordinates written here. A level designer
+; already placed them in rooms, on ledges, behind doors; guessing offsets from
+; the player start just buries them in walls or leaves them outside the level
+; entirely. (map-entities 'monster_army) hands back exactly what the .map
+; declares, and the classname is the map's, so supporting a new monster is a
+; line in this file rather than a change to the engine.
+
+(define (spawn-at-placement place)
   (begin
-    (spawn-player 0 64 0)
-    (spawn-grunt 512 64 128)
-    (spawn-grunt 512 64 -128)
-    (spawn-grunt -640 64 320)
+    (define x (car place))
+    (define y (car (cdr place)))
+    (define z (car (cdr (cdr place))))
+    (define yaw (car (cdr (cdr (cdr place)))))
+    ; Lift by the collision radius: Quake origins sit at floor level, and a
+    ; sphere centred there starts half buried.
+    (define g (spawn-grunt x (+ y 0.5) z))
+    (set-yaw g yaw)
+    g))
+
+(define (populate class)
+  (for-each spawn-at-placement (map-entities class)))
+
+(define (build-scene x y z)
+  (begin
+    (spawn-player x y z)
+    (populate 'monster_army)
+    (populate 'monster_dog)
     (debug-log "scene built")))
 
-(build-scene)
+; ---------------------------------------------------------------------------
+; when to build it
+; ---------------------------------------------------------------------------
+;
+; NOT at load time. (load-map ...) only QUEUES an effect — the map is applied on
+; the first tick, so at this point in the file there is no world yet and
+; (player-start) would answer for an empty level. So the scene builds itself on
+; the first frame that has a map, then disarms.
+;
+; The flag is a global rather than something clever because :load-ing this file
+; again should NOT rebuild the scene — you would get a second player. Reset it
+; by hand, with (set! scene-built #f), when you actually mean to.
+
+(define scene-built #f)
+
+(define (build-scene-once dt)
+  (if scene-built
+      nil
+      (if (map-loaded?)
+          (begin
+            (define start (player-start))
+            (build-scene (car start)
+                         (car (cdr start))
+                         (car (cdr (cdr start))))
+            (set! scene-built #t))
+          nil)))
+
+(on-tick 'build-scene-once)
 
 ; ---------------------------------------------------------------------------
 ; live-editing notes

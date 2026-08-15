@@ -35,6 +35,37 @@ type Plane struct {
 
 type Collider struct {
 	Planes []Plane
+
+	// Min and Max bound the brush, for rejecting it without touching its planes.
+	// A brush is an intersection of half-spaces, which says nothing about where
+	// it is until you intersect them — so the bounds come from the mesh the
+	// brush was built from and are computed once, at load.
+	//
+	// HasBounds distinguishes "bounds not computed" from a legitimately
+	// zero-sized box. Colliders built by hand (tests) leave it false and are
+	// always tested, which is slow and correct.
+	Min, Max  geometry.Vec3
+	HasBounds bool
+}
+
+// reaches reports whether a sphere could possibly touch this brush.
+func (c *Collider) reaches(p geometry.Vec3, radius float64) bool {
+	if !c.HasBounds {
+		return true
+	}
+	return p.X+radius >= c.Min.X && p.X-radius <= c.Max.X &&
+		p.Y+radius >= c.Min.Y && p.Y-radius <= c.Max.Y &&
+		p.Z+radius >= c.Min.Z && p.Z-radius <= c.Max.Z
+}
+
+// overlapsBox reports whether this brush could intersect an axis-aligned box.
+func (c *Collider) overlapsBox(lo, hi geometry.Vec3) bool {
+	if !c.HasBounds {
+		return true
+	}
+	return hi.X >= c.Min.X && lo.X <= c.Max.X &&
+		hi.Y >= c.Min.Y && lo.Y <= c.Max.Y &&
+		hi.Z >= c.Min.Z && lo.Z <= c.Max.Z
 }
 
 type Light struct {
@@ -43,10 +74,47 @@ type Light struct {
 	BrightnessSquared float64
 }
 
+// DefaultGravity is in m/s². It is well above Earth's 9.8: Quake ran at 800
+// units/s² over 32 units to the meter, and this is the value the movement was
+// actually tuned against. Gravity that reads "correct" on paper feels floaty.
+const DefaultGravity = 54.0
+
 type Level struct {
 	Nodes     []Node
 	Colliders []Collider
 	Lights    []Light
+
+	// Gravity is the single downward acceleration for everything in the level —
+	// the Go-side Player and script-driven entities both read it, so there is one
+	// number to tune rather than one per movement system.
+	Gravity float64
+
+	// PlayerStart is info_player_start, already converted to engine space. Zero
+	// if the map doesn't declare one.
+	PlayerStart geometry.Vec3
+
+	// Move holds the movement feel knobs, here so they survive a map load and
+	// can be tuned live.
+	Move MoveParams
+
+	// Entities are the map's point entities — monsters, items, spawn points —
+	// converted to engine space but otherwise uninterpreted. The engine has no
+	// idea what a monster_army is; scripts do.
+	Entities []MapEntity
+
+	// scratch backs the broadphase candidate list, reused between calls so that
+	// collision queries don't allocate. Not safe for concurrent use — the whole
+	// simulation runs on the tick goroutine.
+	scratch []*Collider
+}
+
+// MapEntity is a placed thing from the .map file. It carries the classname
+// verbatim so that adding a new kind of monster is a script change rather than
+// a Go change.
+type MapEntity struct {
+	Classname string
+	Origin    geometry.Vec3
+	Yaw       float64 // radians, already in engine convention
 }
 
 func (l *Level) GenerateColliders() {
@@ -55,27 +123,89 @@ func (l *Level) GenerateColliders() {
 		n := l.Nodes[i]
 		model := n.ModelMatrix()
 
-		var c Collider
+		c := Collider{
+			Min:       geometry.Vec3{X: math.Inf(1), Y: math.Inf(1), Z: math.Inf(1)},
+			Max:       geometry.Vec3{X: math.Inf(-1), Y: math.Inf(-1), Z: math.Inf(-1)},
+			HasBounds: true,
+		}
+
 		for _, face := range n.Mesh.Faces {
 			v0 := model.MulVec4(n.Mesh.Vertices[face[0]].Point()).Vec3()
 			v1 := model.MulVec4(n.Mesh.Vertices[face[1]].Point()).Vec3()
 			v2 := model.MulVec4(n.Mesh.Vertices[face[2]].Point()).Vec3()
 
+			for _, v := range [3]geometry.Vec3{v0, v1, v2} {
+				c.Min = geometry.Vec3{X: min(c.Min.X, v.X), Y: min(c.Min.Y, v.Y), Z: min(c.Min.Z, v.Z)}
+				c.Max = geometry.Vec3{X: max(c.Max.X, v.X), Y: max(c.Max.Y, v.Y), Z: max(c.Max.Z, v.Z)}
+			}
+
 			normal := v1.Sub(v0).Cross(v2.Sub(v0)).Normalize()
 			c.Planes = append(c.Planes, Plane{Normal: normal, D: normal.Dot(v0)})
 		}
+
+		// The renderer needs the same box, for frustum culling. Computing it
+		// here rather than in a second pass is free: this loop already
+		// transformed every vertex.
+		l.Nodes[i].Min, l.Nodes[i].Max = c.Min, c.Max
+		l.Nodes[i].HasBounds = len(n.Mesh.Faces) > 0
+
 		l.Colliders = append(l.Colliders, c)
 	}
+}
+
+// AssignLights gives each node the lights that can actually reach it.
+//
+// The per-face loop still rejects on distance, so this changes nothing about the
+// image — it just stops asking the same question 198 times per face when the
+// answer was settled at load. Requires node bounds, so call it after
+// GenerateColliders.
+func (l *Level) AssignLights() {
+	for i := range l.Nodes {
+		n := &l.Nodes[i]
+		n.Lights = n.Lights[:0]
+
+		if !n.HasBounds {
+			n.Lights = append(n.Lights, l.Lights...)
+			continue
+		}
+		for _, light := range l.Lights {
+			if boxReachedBySphere(n.Min, n.Max, light.Position, light.Brightness) {
+				n.Lights = append(n.Lights, light)
+			}
+		}
+	}
+}
+
+// boxReachedBySphere is the standard closest-point test: clamp the centre into
+// the box and measure what's left.
+func boxReachedBySphere(min, max, center geometry.Vec3, radius float64) bool {
+	closest := geometry.Vec3{
+		X: math.Max(min.X, math.Min(center.X, max.X)),
+		Y: math.Max(min.Y, math.Min(center.Y, max.Y)),
+		Z: math.Max(min.Z, math.Min(center.Z, max.Z)),
+	}
+	d := closest.Sub(center)
+	return d.Dot(d) <= radius*radius
 }
 
 func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool, bool) {
 	// Not sure if this does anything
 	r := radius + skin
 
+	// Broadphase. Without it this walks every brush in the level four times over
+	// — on a real map that is ~1178 brushes of six planes each, per call, and
+	// every entity makes several calls a frame. It was 80% of the frame.
+	//
+	// The candidate set is gathered ONCE rather than re-tested on each
+	// relaxation pass. Resolve only ever pushes a body outward by at most r, so
+	// padding the query by that much keeps anything that could come into range
+	// during those passes.
+	candidates := l.nearby(pos, r*2)
+
 	pushed := false
 	grounded := false
 	for range 4 {
-		for _, c := range l.Colliders {
+		for _, c := range candidates {
 			// Find the plane you're least deep into.
 			maxDist := math.Inf(-1)
 			var best Plane
@@ -99,6 +229,87 @@ func (l *Level) Resolve(pos geometry.Vec3, radius float64) (geometry.Vec3, bool,
 	}
 
 	return pos, grounded, pushed
+}
+
+// nearby collects the brushes a sphere could touch. The returned slice is
+// scratch owned by the Level, so it is valid only until the next call — Resolve
+// runs several times per entity per frame and allocating here showed up in the
+// profile.
+//
+// This is a linear scan with an AABB test, which is enough at this scale: the
+// test is six comparisons against a couple of thousand brushes. A BSP tree is
+// the real answer and is on the roadmap for draw order anyway; when it exists,
+// this is the call site that should use it.
+func (l *Level) nearby(pos geometry.Vec3, radius float64) []*Collider {
+	l.scratch = l.scratch[:0]
+	for i := range l.Colliders {
+		// Indexed, and stored by pointer: a Collider is big enough that copying
+		// one per candidate showed up in the profile as duffcopy.
+		c := &l.Colliders[i]
+		if c.reaches(pos, radius) {
+			l.scratch = append(l.scratch, c)
+		}
+	}
+	return l.scratch
+}
+
+// SegmentBlocked reports whether the segment a→b passes through level geometry.
+// This is the line-of-sight test: can one thing see another, or is there a wall
+// in the way.
+//
+// Each collider is convex — an intersection of half-spaces — which makes this
+// the standard parametric clip: walk the planes narrowing the interval of the
+// segment that could be inside the brush, and if the interval survives, the
+// segment hits it. Convexity is what makes this cheap; it is also why brushes
+// are stored as planes rather than triangles.
+func (l *Level) SegmentBlocked(a, b geometry.Vec3) bool {
+	d := b.Sub(a)
+
+	// Broadphase against the segment's own bounding box. Sight lines are long,
+	// so this rejects less than the sphere test does, but a line across a room
+	// still misses most of the level.
+	lo := geometry.Vec3{X: min(a.X, b.X), Y: min(a.Y, b.Y), Z: min(a.Z, b.Z)}
+	hi := geometry.Vec3{X: max(a.X, b.X), Y: max(a.Y, b.Y), Z: max(a.Z, b.Z)}
+
+	for i := range l.Colliders {
+		c := &l.Colliders[i]
+		if len(c.Planes) == 0 || !c.overlapsBox(lo, hi) {
+			continue
+		}
+		if segmentHitsBrush(a, d, c.Planes) {
+			return true
+		}
+	}
+	return false
+}
+
+func segmentHitsBrush(a, d geometry.Vec3, planes []Plane) bool {
+	enter, exit := 0.0, 1.0
+
+	for _, p := range planes {
+		// Plane normals point OUT of the brush, so "inside" is dist <= 0.
+		dist := p.Normal.Dot(a) - p.D
+		denom := p.Normal.Dot(d)
+
+		if denom == 0 {
+			// Parallel to this plane: either wholly inside it or wholly out.
+			if dist > 0 {
+				return false
+			}
+			continue
+		}
+
+		t := -dist / denom
+		if denom < 0 {
+			enter = max(enter, t) // crossing inward
+		} else {
+			exit = min(exit, t) // crossing outward
+		}
+		if enter > exit {
+			return false
+		}
+	}
+	return true
 }
 
 // nonSolidTextures mark brushes that exist for the compiler or the physics
@@ -126,7 +337,31 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 	var nodes []Node
 	var lights []Light
 
+	var playerStart geometry.Vec3
+	var placed []MapEntity
+
 	for _, entity := range mf.Entities {
+		// Every point entity is collected, whatever it is. Filtering by a list
+		// of known classnames would mean editing Go to place a new kind of
+		// monster, which is exactly the coupling the scripting layer exists to
+		// avoid.
+		if origin, ok := entity.Properties["origin"]; ok {
+			var x, y, z float64
+			if _, err := fmt.Sscanf(origin, "%f %f %f", &x, &y, &z); err == nil {
+				placed = append(placed, MapEntity{
+					Classname: entity.Properties["classname"],
+					Origin:    quakeToEsker(geometry.Vec3{X: x, Y: y, Z: z}),
+					Yaw:       quakeAngleToYaw(entity.Properties["angle"]),
+				})
+			}
+		}
+
+		if entity.Properties["classname"] == "info_player_start" {
+			var x, y, z float64
+			fmt.Sscanf(entity.Properties["origin"], "%f %f %f", &x, &y, &z)
+			playerStart = quakeToEsker(geometry.Vec3{X: x, Y: y, Z: z})
+		}
+
 		if entity.Properties["classname"] == "light" {
 			var x, y, z float64
 			fmt.Sscanf(entity.Properties["origin"], "%f %f %f", &x, &y, &z)
@@ -205,10 +440,15 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 	}
 
 	level := &Level{
-		Nodes:  nodes,
-		Lights: lights,
+		Nodes:       nodes,
+		Lights:      lights,
+		Gravity:     DefaultGravity,
+		Move:        DefaultMoveParams(),
+		PlayerStart: playerStart,
+		Entities:    placed,
 	}
 	level.GenerateColliders()
+	level.AssignLights()
 
 	return level, nil
 }
@@ -411,6 +651,26 @@ func sortAroundNormal(idx []int, verts []geometry.Vec3, normal geometry.Vec3) {
 		rb := verts[idx[b]].Sub(centroid)
 		return math.Atan2(ra.Dot(v), ra.Dot(u)) < math.Atan2(rb.Dot(v), rb.Dot(u))
 	})
+}
+
+// quakeAngleToYaw converts a Quake "angle" key to this engine's yaw.
+//
+// Quake measures degrees counter-clockwise about its up axis with 0 facing +X.
+// Here yaw rotates about +Y and forward is -Z, so RotationY(yaw) maps (0,0,-1)
+// to (-sin, 0, -cos) — solving that against Quake's (cos θ, -sin θ) in engine
+// space gives the atan2 below.
+func quakeAngleToYaw(angle string) float64 {
+	deg, err := strconv.ParseFloat(strings.TrimSpace(angle), 64)
+	if err != nil {
+		return 0
+	}
+	// Quake also uses -1 and -2 for "look up" and "look down", which have no
+	// yaw meaning.
+	if deg < 0 {
+		return 0
+	}
+	r := deg * math.Pi / 180
+	return math.Atan2(-math.Cos(r), math.Sin(r))
 }
 
 func quakeToEsker(v geometry.Vec3) geometry.Vec3 {

@@ -2,12 +2,11 @@ package render
 
 import (
 	"hash/fnv"
+	"math"
 
 	"forge.meech.cloud/ameech/esker/engine/geometry"
 	"forge.meech.cloud/ameech/esker/engine/scene"
 )
-
-const ambient = 0.25
 
 type Point struct {
 	X, Y int
@@ -16,6 +15,13 @@ type Point struct {
 type ClipVertex struct {
 	Position geometry.Vec4
 	UV       geometry.Vec2
+
+	// Light is this vertex's illumination, interpolated across the triangle by
+	// the rasterizer. Evaluating light per VERTEX rather than per face is what
+	// makes a large brush shade smoothly: a floor lit from one corner used to
+	// get a single intensity for the whole polygon, so the lighting was as
+	// coarse as the geometry.
+	Light float64
 }
 
 func RenderMesh(
@@ -25,6 +31,7 @@ func RenderMesh(
 	model, mvp geometry.Mat4,
 	lights []scene.Light,
 	near float64,
+	ambient float64,
 ) {
 	for i, face := range m.Faces {
 		v0 := m.Vertices[face[0]]
@@ -36,29 +43,22 @@ func RenderMesh(
 		e2 := v2.Sub(v0)
 		n := model.MulVec4(e1.Cross(e2).Dir()).Vec3Dir().Normalize()
 
-		center := model.MulVec4(v0.Add(v1).Add(v2).MulScalar(1.0 / 3).Point()).Vec3()
+		// One light value per vertex, interpolated across the face by the
+		// rasterizer. The normal is still the FACE normal — brush geometry has
+		// genuinely hard edges, and averaging normals at a corner would round
+		// off a wall. What varies across the surface is distance and direction
+		// to each light, and that is what was being thrown away.
+		w0 := model.MulVec4(v0.Point()).Vec3()
+		w1 := model.MulVec4(v1.Point()).Vec3()
+		w2 := model.MulVec4(v2.Point()).Vec3()
 
-		intensity := 0.0
-		for _, l := range lights {
-			toLight := l.Position.Sub(center)
+		l0 := lightAt(w0, n, lights)
+		l1 := lightAt(w1, n, lights)
+		l2 := lightAt(w2, n, lights)
 
-			// Inlining length squared to optimize slightly
-			distSq := toLight.X*toLight.X + toLight.Y*toLight.Y + toLight.Z*toLight.Z
-
-			// No need to deal with lights too far away
-			if distSq > l.BrightnessSquared {
-				continue
-			}
-
-			dist := toLight.Length()
-			intensity += max(0, n.Dot(toLight.Normalize())) * falloff(dist, l.Brightness)
-		}
-
-		intensity = min(1, intensity)
-
-		a := ClipVertex{Position: mvp.MulVec4(v0.Point()), UV: m.UVs[i][0]}
-		b := ClipVertex{Position: mvp.MulVec4(v1.Point()), UV: m.UVs[i][1]}
-		c := ClipVertex{Position: mvp.MulVec4(v2.Point()), UV: m.UVs[i][2]}
+		a := ClipVertex{Position: mvp.MulVec4(v0.Point()), UV: m.UVs[i][0], Light: l0}
+		b := ClipVertex{Position: mvp.MulVec4(v1.Point()), UV: m.UVs[i][1], Light: l1}
+		c := ClipVertex{Position: mvp.MulVec4(v2.Point()), UV: m.UVs[i][2], Light: l2}
 
 		texture := m.TextureRefs[i]
 
@@ -67,9 +67,31 @@ func RenderMesh(
 			svB := vp.ToScreen(tri[1])
 			svC := vp.ToScreen(tri[2])
 
-			fb.DrawTriangle(svA, svB, svC, texture, intensity)
+			fb.DrawTriangle(svA, svB, svC, texture, ambient)
 		}
 	}
+}
+
+// lightAt sums every light reaching a point. The caller has already narrowed
+// the list to the lights that can touch this node (scene.Level.AssignLights),
+// so this loop is short.
+func lightAt(pos, normal geometry.Vec3, lights []scene.Light) float64 {
+	intensity := 0.0
+	for _, l := range lights {
+		toLight := l.Position.Sub(pos)
+
+		// Inlining length squared to optimize slightly
+		distSq := toLight.X*toLight.X + toLight.Y*toLight.Y + toLight.Z*toLight.Z
+
+		// No need to deal with lights too far away
+		if distSq > l.BrightnessSquared {
+			continue
+		}
+
+		dist := math.Sqrt(distSq)
+		intensity += max(0, normal.Dot(toLight.MulScalar(1/dist))) * falloff(dist, l.Brightness)
+	}
+	return min(1, intensity)
 }
 
 func falloff(distance, brightness float64) float64 {
@@ -150,6 +172,7 @@ func lerpVertex(a, b ClipVertex, t float64) ClipVertex {
 	return ClipVertex{
 		Position: geometry.Lerp(a.Position, b.Position, t),
 		UV:       a.UV.Add(b.UV.Sub(a.UV).Scale(t)),
+		Light:    a.Light + (b.Light-a.Light)*t,
 	}
 }
 

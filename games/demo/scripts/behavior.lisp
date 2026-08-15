@@ -38,25 +38,42 @@
 
 (define (act-player self dt)
   (begin
+    ; The player's facing is the mouse, which Go owns — sensitivity and the
+    ; pitch clamp are input-device concerns. The script just copies the
+    ; resulting yaw onto the entity so that move-and-slide's local-space intent
+    ; points where you are looking.
+    (set-yaw self (input-yaw))
+
     ; Jump. grounded? reads the flag the PREVIOUS frame's collision solve wrote,
     ; which is where the one-frame read-back shows up. At 60Hz it's invisible.
+    ;
+    ; key-down? is a level, not an edge, so holding jump re-fires the moment you
+    ; land. That is Quake's behaviour and it is deliberate here.
     (if (grounded? self)
         (if (key-down? 'jump)
             (set-velocity-y self player-jump-speed)
             nil)
         nil)
 
-    ; Movement intent in local space: input-forward/input-strafe are -1..1 and
-    ; already resolved against camera yaw by the engine.
-    (define speed (if (grounded? self) player-speed player-air-speed))
+    ; Movement intent in local space: input-forward/input-strafe are -1..1.
+    ;
+    ; The same wish speed whether grounded or airborne. It is a speed to
+    ; ACCELERATE TOWARD, not a speed you travel at, and the engine caps how much
+    ; of it applies in the air — so momentum carries you through a jump and the
+    ; input only steers. Asking for a lower air speed here would just make you
+    ; brake in mid-air, which is what a position-based mover does.
+    (define speed player-speed)
 
     ; move-and-slide does NOT move anything here. It queues an effect carrying
     ; this entity's handle. Go's apply loop resolves the handle and runs the
     ; sweep, so all the vector math stays out of the interpreter.
+    ;
+    ; Intent is entity-local and FORWARD IS -Z, matching the engine's coordinate
+    ; system — so pushing the stick forward is a negative Z intent.
     (move-and-slide self
                     (* (input-strafe) speed)
                     0
-                    (* (input-forward) speed))))
+                    (- 0 (* (input-forward) speed)))))
 
 ; ---------------------------------------------------------------------------
 ; grunt — a three-state machine driven off entity properties
@@ -129,8 +146,10 @@
                   (enter-state self 'attack)
                   (begin
                     (face-toward self target)
-                    ; Same call the player uses. One collision path for everything.
-                    (move-and-slide self 0 0 grunt-speed))))))))
+                    ; Same call the player uses. One collision path for
+                    ; everything. face-toward set the yaw, so "forward" is
+                    ; toward the target and the script does no trigonometry.
+                    (move-and-slide self 0 0 (- 0 grunt-speed)))))))))
 
 ; attack: swing if the cooldown is up, otherwise hold.
 (define (grunt-attack self dt)
