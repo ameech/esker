@@ -35,6 +35,9 @@ type Kernel interface {
 	// files before the tick loop starts. Run would deadlock there: it waits for
 	// a Tick that has not happened yet.
 	Boot(string) (Value, error)
+	// SetTuning attaches a registry of Go variables that scripts may change.
+	// Call before the tick loop starts.
+	SetTuning(*Tuning)
 	// Paused reports whether tick handlers are currently suspended. The game
 	// loop can use this to freeze its own simulation too. Safe to call from
 	// the loop goroutine only.
@@ -54,6 +57,7 @@ type kernel struct {
 	paused        bool
 	stepsLeft     int
 	started       bool // set on the first Tick; guards Boot
+	tuning        *Tuning
 }
 
 func NewKernel() Kernel {
@@ -62,8 +66,6 @@ func NewKernel() Kernel {
 		global:   NewEnv(nil),
 	}
 	k.installBuiltins()
-	k.installMath()
-	k.installControl()
 	return k
 }
 
@@ -95,9 +97,11 @@ func (k *kernel) Tick(facts *Facts) ([]Effect, error) {
 
 	effects := k.queuedEffects
 	k.queuedEffects = nil // not [:0] — the caller still holds the old backing array
-	if len(effects) > 0 {
-		k.lastEffects = effects // for (last-effects); the caller owns the slice, we only read it
-	}
+
+	// Record every frame, including empty ones. Only recording non-empty frames
+	// makes (last-effects) silently show an older frame's decisions, which is
+	// worse than showing nothing: "the last frame did X" would be a lie.
+	k.lastEffects = effects
 	return effects, nil
 }
 
@@ -122,7 +126,6 @@ func (k *kernel) Run(input string) (Value, error) {
 	return r.value, r.err
 }
 
-// evalString reads and evaluates every top-level form in input.
 // evalString reads and evaluates every top-level form in input, returning the
 // value of the last one. It does not print: the caller decides how to render a
 // result, which is what lets the same kernel serve a terminal, a socket, and an

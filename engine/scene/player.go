@@ -8,7 +8,6 @@ import (
 
 const (
 	eyeHeight        = 1.71
-	moveSpeed        = 0.15
 	mouseSensitivity = 0.003
 	gravity          = 0.015 // ~0.015 per tick ≈ 9.8 m/s²
 	jumpImpulse      = 0.20
@@ -27,6 +26,7 @@ type Player struct {
 	Mouse    MouseLook
 	Radius   float64
 	Grounded bool
+	Speed    float64
 }
 
 func (p *Player) Update(level *Level) {
@@ -37,7 +37,7 @@ func (p *Player) Update(level *Level) {
 
 	p.Velocity.Y -= gravity
 
-	p.moveHorizontal(level, dir.MulScalar(moveSpeed))
+	p.moveHorizontal(level, dir.MulScalar(p.Speed))
 
 	p.Grounded = false
 	p.moveVertical(level, geometry.Vec3{Y: p.Velocity.Y})

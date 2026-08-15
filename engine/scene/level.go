@@ -168,15 +168,9 @@ func LevelFromMap(mf *parsing.MapFile, textureCache *texture.TextureCache) (*Lev
 
 		}
 
-		fmt.Println(entity.Properties["classname"])
-
 		if !allowed {
 			continue
 		}
-
-		// if entity.Properties["classname"] != "worldspawn" {
-		// 	continue
-		// }
 
 		for _, brush := range entity.Brushes {
 			if !isSolid(brush) {

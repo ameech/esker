@@ -6,11 +6,17 @@ func (k *kernel) define(name string, fn func(args []Value) (Value, error)) {
 	k.global.Define(name, Value{Kind: KindBuiltin, Ref: Builtin{Name: name, Fn: fn}})
 }
 
+// installBuiltins registers everything. Sub-installers are called from HERE and
+// nowhere else, so adding a new group means editing one list — NewKernel does
+// not need to know about them.
 func (k *kernel) installBuiltins() {
+	k.installMath()
+	k.installControl()
+	k.installTuning()
+	k.installInput()
+
 	k.define("+", numFold("+", 0, func(a, b float64) float64 { return a + b }))
 	k.define("*", numFold("*", 1, func(a, b float64) float64 { return a * b }))
-
-	// TODO: add mod, floor, ceil, min, max
 
 	k.define("-", func(args []Value) (Value, error) {
 		if len(args) == 0 {
@@ -290,4 +296,69 @@ func valuesEqual(a, b Value) bool {
 		return true
 	}
 	return a.Ref == b.Ref
+}
+
+// installInput registers the read-only input queries. They answer a question
+// rather than mutating, so they return values immediately instead of queuing
+// effects.
+func (k *kernel) installInput() {
+	// Input queries. Read-only and immediate — they answer a question rather
+	// than mutating, so they return a value instead of queuing an effect.
+
+	k.define("input-forward", func(args []Value) (Value, error) {
+		if k.facts == nil {
+			return Nil, fmt.Errorf("no input available outside a tick")
+		}
+		return Number(k.facts.Input.Forward), nil
+	})
+
+	k.define("input-strafe", func(args []Value) (Value, error) {
+		if k.facts == nil {
+			return Nil, fmt.Errorf("no input available outside a tick")
+		}
+		return Number(k.facts.Input.Strafe), nil
+	})
+
+	k.define("input-yaw", func(args []Value) (Value, error) {
+		if k.facts == nil {
+			return Nil, fmt.Errorf("no input available outside a tick")
+		}
+		return Number(k.facts.Input.Yaw), nil
+	})
+
+	k.define("input-pitch", func(args []Value) (Value, error) {
+		if k.facts == nil {
+			return Nil, fmt.Errorf("no input available outside a tick")
+		}
+		return Number(k.facts.Input.Pitch), nil
+	})
+
+	// key-down? takes a logical ACTION, not a physical key.
+	k.define("key-down?", func(args []Value) (Value, error) {
+		if len(args) != 1 || args[0].Kind != KindSymbol {
+			return Nil, fmt.Errorf("want a quoted action like (key-down? 'jump)")
+		}
+		if k.facts == nil {
+			return Nil, fmt.Errorf("no input available outside a tick")
+		}
+		in := k.facts.Input
+		switch args[0].Str {
+		case "jump":
+			return Bool(in.Jump), nil
+		case "crouch":
+			return Bool(in.Crouch), nil
+		case "attack":
+			return Bool(in.Attack), nil
+		case "use":
+			return Bool(in.Use), nil
+		}
+		return Nil, fmt.Errorf("unknown action %s (try jump, crouch, attack, use)", args[0].Str)
+	})
+
+	k.define("nil?", func(args []Value) (Value, error) {
+		if len(args) != 1 {
+			return Nil, fmt.Errorf("want 1 argument, got %d", len(args))
+		}
+		return Bool(args[0].Kind == KindNil), nil
+	})
 }
