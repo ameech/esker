@@ -11,8 +11,11 @@
 //	games/demo/
 //	  maps/        .map files, named by (load-map "jrbase1.map")
 //	  textures/    .png, looked up by the name a brush face gives
-//	  meshes/      .obj
 //	  scripts/     .lisp, booted in the order below
+//
+// There is deliberately no meshes/ yet: nothing loads model files, so entities
+// are drawn with meshes generated in code. Add the directory and an accessor
+// here when there is a loader to go with it.
 //
 // Every path a script names is resolved relative to the directory and may not
 // escape it, so a game dir can be treated as untrusted content.
@@ -70,11 +73,10 @@ func (d *Dir) Root() string { return d.root }
 // Name is the directory's base name, for window titles and logs.
 func (d *Dir) Name() string { return filepath.Base(d.root) }
 
-// Maps, Textures and Meshes are the asset subdirectories. They are returned
-// whether or not they exist: a game with no meshes is legal.
+// Maps, Textures and Scripts are the asset subdirectories. They are returned
+// whether or not they exist: a game with no textures is legal.
 func (d *Dir) Maps() string     { return filepath.Join(d.root, "maps") }
 func (d *Dir) Textures() string { return filepath.Join(d.root, "textures") }
-func (d *Dir) Meshes() string   { return filepath.Join(d.root, "meshes") }
 func (d *Dir) Scripts() string  { return filepath.Join(d.root, "scripts") }
 
 // Map resolves a map name against maps/. A bare name is the normal case

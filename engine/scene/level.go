@@ -176,6 +176,19 @@ func (l *Level) AssignLights() {
 	}
 }
 
+// LightsNear collects the lights reaching a box, for things that aren't level
+// geometry and so have no precomputed list — entities, which move. out is
+// reused to keep this off the allocator in the render loop.
+func (l *Level) LightsNear(min, max geometry.Vec3, out []Light) []Light {
+	out = out[:0]
+	for _, light := range l.Lights {
+		if boxReachedBySphere(min, max, light.Position, light.Brightness) {
+			out = append(out, light)
+		}
+	}
+	return out
+}
+
 // boxReachedBySphere is the standard closest-point test: clamp the centre into
 // the box and measure what's left.
 func boxReachedBySphere(min, max, center geometry.Vec3, radius float64) bool {

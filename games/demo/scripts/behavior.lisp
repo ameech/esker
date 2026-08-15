@@ -28,6 +28,18 @@
 (define (within? a b range)
   (< (dist2 a b) (* range range)))
 
+; gone? is the check every AI function needs before touching a stored handle.
+;
+; A despawned entity's handle is NOT nil — it is still a number, it just no
+; longer resolves, and any builtin given one raises an error. So a monster
+; holding your handle when you die will kill its own tick handler three frames
+; later unless it asks this first. alive? is the safe query: it answers #f for a
+; stale handle rather than erroring.
+(define (gone? e)
+  (if (nil? e)
+      #t
+      (not (alive? e))))
+
 ; ---------------------------------------------------------------------------
 ; player
 ; ---------------------------------------------------------------------------
@@ -51,7 +63,10 @@
     ; land. That is Quake's behaviour and it is deliberate here.
     (if (grounded? self)
         (if (key-down? 'jump)
-            (set-velocity-y self player-jump-speed)
+            (begin
+              (set-velocity-y self player-jump-speed)
+              ; Naming a sound is all a script does; Go owns the device.
+              (play-sound self 'jump))
             nil)
         nil)
 
@@ -110,9 +125,9 @@
 (define (grunt-idle self dt)
   (begin
     (define target (find-tagged 'player))
-    ; find-tagged returns nil if the player is dead or hasn't spawned yet, so
-    ; every AI function has to tolerate that.
-    (if (nil? target)
+    ; find-tagged resolves the tag against the live table, so it answers nil for
+    ; a dead player rather than handing back a stale handle.
+    (if (gone? target)
         nil
         (if (within? self target grunt-sight-range)
             (if (can-see? self target)
@@ -127,8 +142,11 @@
 (define (grunt-chase self dt)
   (begin
     (define target (entity-get self 'target))
-    (if (nil? target)
-        (enter-state self 'idle)
+    ; Dead or never set: forget it and go back to looking around.
+    (if (gone? target)
+        (begin
+          (entity-set! self 'target nil)
+          (enter-state self 'idle))
         (begin
           (if (can-see? self target)
               (entity-set! self 'last-seen 0)
@@ -155,8 +173,10 @@
 (define (grunt-attack self dt)
   (begin
     (define target (entity-get self 'target))
-    (if (nil? target)
-        (enter-state self 'idle)
+    (if (gone? target)
+        (begin
+          (entity-set! self 'target nil)
+          (enter-state self 'idle))
         (if (within? self target grunt-attack-range)
             (if (zero? (entity-get self 'cooldown))
                 (begin

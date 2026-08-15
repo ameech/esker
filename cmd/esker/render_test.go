@@ -302,3 +302,45 @@ func TestPerNodeLightsRenderIdentically(t *testing.T) {
 		t.Errorf("%d bytes differ between culled and full light lists; culling changed the image", diff)
 	}
 }
+
+// Entities used to be visible only as wireframe debug boxes. They have models
+// now, drawn through the normal lit path, so they must show up in an ordinary
+// frame with the debug overlay off.
+func TestEntitiesAreDrawnWithoutTheDebugOverlay(t *testing.T) {
+	g := newTestGame(t, `(spawn "grunt" 0 0 -5)`)
+	g.ShowEntities = false
+	g.Ambient = 1.0
+
+	g.Framebuffer.Clear()
+	g.renderEntities(g.testViewMatrix(), render.NewFrustum(g.Viewport, nearPlane))
+
+	if pixelsDrawn(g.Framebuffer) == 0 {
+		t.Error("a grunt five meters ahead drew nothing")
+	}
+}
+
+func TestPlayerModelIsNotDrawnOverTheCamera(t *testing.T) {
+	g := newTestGame(t, `(spawn "player" 0 0 -5)`)
+	g.ShowEntities = false
+	g.Ambient = 1.0
+
+	g.Framebuffer.Clear()
+	g.renderEntities(g.testViewMatrix(), render.NewFrustum(g.Viewport, nearPlane))
+
+	if n := pixelsDrawn(g.Framebuffer); n != 0 {
+		t.Errorf("the player's own model drew %d pixels; you are inside it", n)
+	}
+}
+
+func TestEntityBehindTheCameraIsNotDrawnAsAModel(t *testing.T) {
+	g := newTestGame(t, `(spawn "grunt" 0 0 5)`)
+	g.ShowEntities = false
+	g.Ambient = 1.0
+
+	g.Framebuffer.Clear()
+	g.renderEntities(g.testViewMatrix(), render.NewFrustum(g.Viewport, nearPlane))
+
+	if n := pixelsDrawn(g.Framebuffer); n != 0 {
+		t.Errorf("a grunt behind the camera drew %d pixels", n)
+	}
+}

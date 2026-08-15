@@ -21,7 +21,10 @@
   (begin
     (define p (spawn-tagged 'player 'player x y z))
     (entity-set! p 'kind 'player)
-    (entity-set! p 'health 100)
+    ; set-health, not (entity-set! ... 'health ...): damage decrements the
+    ; engine's health, and a property of the same name would just sit there
+    ; looking authoritative.
+    (set-health p 100)
     p))
 
 ; ---------------------------------------------------------------------------
@@ -37,7 +40,7 @@
   (begin
     (define g (spawn 'grunt x y z))
     (entity-set! g 'kind 'grunt)
-    (entity-set! g 'health 40)
+    (set-health g 40)
     (entity-set! g 'state 'idle)
     (entity-set! g 'state-time 0)
     (entity-set! g 'cooldown 0)
@@ -112,6 +115,32 @@
 (on-tick 'build-scene-once)
 
 ; ---------------------------------------------------------------------------
+; dying
+; ---------------------------------------------------------------------------
+;
+; Damage removes an entity at zero health, and the player is an ordinary entity,
+; so being cornered by grunts despawns you. Go follows the player entity with
+; the camera and has nothing to follow once it is gone — the view freezes where
+; you fell.
+;
+; Respawning is a game rule, not an engine one, so it lives here. A game that
+; wanted a death screen instead would write that here instead.
+
+(define (respawn-if-dead dt)
+  (if (map-loaded?)
+      (if (nil? (find-tagged 'player))
+          (begin
+            (define start (player-start))
+            (spawn-player (car start)
+                          (car (cdr start))
+                          (car (cdr (cdr start))))
+            (debug-log "respawned"))
+          nil)
+      nil))
+
+(on-tick 'respawn-if-dead)
+
+; ---------------------------------------------------------------------------
 ; live-editing notes
 ; ---------------------------------------------------------------------------
 ;
@@ -120,7 +149,7 @@
 ;   (set! grunt-speed 400)                  ; they sprint, immediately
 ;   (set! grunt-sight-range 200)            ; near-blind, immediately
 ;   (set! show-ai-lines #t)                 ; draw AI target lines
-;   (entity-set! (find-tagged 'player) 'health 1000)
+;   (set-health (find-tagged 'player) 1000)
 ;
 ; Redefine a behavior mid-fight and the next frame uses it — the handler stores
 ; the SYMBOL 'tick-entities, so every function it reaches is re-resolved:

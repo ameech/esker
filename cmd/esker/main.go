@@ -14,6 +14,7 @@ import (
 	"forge.meech.cloud/ameech/esker/engine/geometry"
 	"forge.meech.cloud/ameech/esker/engine/render"
 	"forge.meech.cloud/ameech/esker/engine/scene"
+	"forge.meech.cloud/ameech/esker/engine/texture"
 	"forge.meech.cloud/ameech/esker/esk"
 	"forge.meech.cloud/ameech/esker/game"
 	"forge.meech.cloud/ameech/esker/gamedir"
@@ -39,8 +40,9 @@ type Game struct {
 	// Pulled out of the render call so they can be tuned live.
 	Ambient float64
 
-	// ShowEntities draws the debug boxes. On by default, because entities have
-	// no models yet and the alternative is an empty room.
+	// ShowEntities overlays each entity's collision box and facing as wireframe.
+	// Off by default now that entities have models — it is a debug view of the
+	// collision shape, not the way to see them.
 	ShowEntities bool
 
 	mouse mouseLook
@@ -51,7 +53,16 @@ type Game struct {
 	// visible is the per-frame draw list, reused so that sorting doesn't
 	// allocate 1178 entries every frame.
 	visible []nodeOrder
-	frame   uint64
+
+	// entityMeshes caches the generated model per entity kind; entityLights is
+	// scratch for the lights reaching the entity being drawn.
+	entityMeshes map[string]*scene.Mesh
+	entityLights []scene.Light
+
+	// Audio is nil in tests and any headless run, which makes the game silent
+	// rather than broken.
+	Audio *audioSystem
+	frame uint64
 
 	// seenMap tracks which map the player was last placed in, so that loading a
 	// new one from a script moves them to its spawn point.
@@ -109,16 +120,22 @@ func (g *Game) Update() error {
 	//    happen inside here, for every entity alike.
 	g.Host.ApplyEffects(effects, dt)
 
-	// 3. A script may have just loaded a map out from under the player.
+	// 3. Drain the sounds the frame decided on. Same discipline as everything
+	//    else: scripts named a clip, they did not make a noise.
+	for _, clip := range g.Host.Sounds() {
+		g.Audio.Play(clip)
+	}
+
+	// 4. A script may have just loaded a map out from under the player.
 	g.followMapChange()
 
-	// 4. Put the eye where the player entity ended up. Go no longer moves
+	// 5. Put the eye where the player entity ended up. Go no longer moves
 	//    anything — it follows.
 	if player, ok := g.Host.Tagged("player"); ok {
 		g.Player.Follow(player.Position)
 	}
 
-	// 5. Render.
+	// 6. Render.
 	g.render()
 
 	return nil
@@ -199,7 +216,77 @@ func (g *Game) render() {
 		)
 	}
 
+	g.renderEntities(vp, frustum)
 	g.renderDebug(vp)
+}
+
+// entityHeight is how tall an entity stands. Entities carry a collision radius
+// but no height of their own yet.
+const entityHeight = 1.8
+
+// entityMesh returns the model for a kind, building it on first use. Nobody has
+// modelled these yet, so they are generated: a crude figure, sized from the
+// entity's own collision radius, in a colour that tells the kinds apart.
+func (g *Game) entityMesh(kind string, radius float64) *scene.Mesh {
+	if m, ok := g.entityMeshes[kind]; ok {
+		return m
+	}
+	if g.entityMeshes == nil {
+		g.entityMeshes = map[string]*scene.Mesh{}
+	}
+
+	var tex *texture.Texture
+	switch kind {
+	case "player":
+		tex = texture.Solid(90, 220, 90)
+	case "grunt":
+		tex = texture.Solid(150, 140, 120)
+	default:
+		tex = texture.Solid(180, 90, 90)
+	}
+
+	m := scene.FigureMesh(radius, entityHeight, tex)
+	g.entityMeshes[kind] = m
+	return m
+}
+
+// renderEntities draws the things the scripts spawned. Unlike the wireframe
+// debug boxes these go through the normal lit, textured, depth-tested path, so
+// a monster behind a wall is behind the wall.
+func (g *Game) renderEntities(vp geometry.Mat4, frustum render.Frustum) {
+	level := g.Level()
+
+	for _, e := range g.Host.EntityViews() {
+		// You are inside your own model.
+		if e.Kind == "player" {
+			continue
+		}
+
+		// The entity's position is the centre of its collision sphere; the mesh
+		// stands on its feet.
+		feet := e.Position.Sub(geometry.Vec3{Y: e.Radius})
+		model := geometry.Translate(feet).MulMat4(geometry.RotationY(e.Yaw))
+		mvp := vp.MulMat4(model)
+
+		lo := feet.Sub(geometry.Vec3{X: e.Radius, Z: e.Radius})
+		hi := feet.Add(geometry.Vec3{X: e.Radius, Y: entityHeight, Z: e.Radius})
+		if !frustum.BoxVisible(vp, lo, hi) {
+			continue
+		}
+
+		g.entityLights = level.LightsNear(lo, hi, g.entityLights)
+
+		render.RenderMesh(
+			g.Framebuffer,
+			g.Viewport,
+			g.entityMesh(e.Kind, e.Radius),
+			model,
+			mvp,
+			g.entityLights,
+			nearPlane,
+			g.Ambient,
+		)
+	}
 }
 
 // renderDebug draws what has no surface yet: script draw-line output and the
@@ -246,10 +333,6 @@ func (g *Game) renderDebug(vp geometry.Mat4) {
 	}
 }
 
-// entityHeight is how tall the debug box is drawn. Entities have a radius but
-// no height of their own yet.
-const entityHeight = 1.8
-
 func entityColor(e game.EntityView) (uint8, uint8, uint8) {
 	switch {
 	case e.Kind == "player":
@@ -273,7 +356,7 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:7777", "REPL socket address")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: esker [flags] [game directory]\n\n")
-		fmt.Fprintf(os.Stderr, "The game directory holds maps/, textures/, meshes/ and scripts/.\n")
+		fmt.Fprintf(os.Stderr, "The game directory holds maps/, textures/ and scripts/.\n")
 		fmt.Fprintf(os.Stderr, "Defaults to %s.\n\nflags:\n", gamedir.Default)
 		flag.PrintDefaults()
 	}
@@ -306,7 +389,7 @@ func main() {
 		Framebuffer:  fb,
 		Viewport:     render.NewViewport(fb, 1),
 		Ambient:      0.1,
-		ShowEntities: true,
+		ShowEntities: false,
 		Kernel:       kernel,
 		Host:         host,
 		Player: scene.Player{
@@ -374,6 +457,10 @@ func main() {
 	go func() {
 		log.Println(http.ListenAndServe("localhost:6060", nil))
 	}()
+
+	// The audio device comes up here rather than with the rest of the game
+	// because it wants to exist for the life of the process, next to RunGame.
+	g.Audio = newAudioSystem()
 
 	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
 	ebiten.SetWindowSize(width, height)

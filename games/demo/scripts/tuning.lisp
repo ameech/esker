@@ -63,4 +63,4 @@
 ; --- view ---
 (tune 'fov             1.73)
 (tune 'ambient         0.25)
-(tune 'show-entities   #t)     ; wireframe boxes; entities have no models yet
+(tune 'show-entities   #f)     ; wireframe boxes; entities have no models yet

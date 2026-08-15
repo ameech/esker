@@ -807,6 +807,24 @@ func (g *Host) InstallBuiltins() {
 		return esk.Bool(e.grounded), nil
 	})
 
+	// set-health writes the health that damage actually decrements.
+	//
+	// Without this a script can only reach the property map, and
+	// (entity-set! e 'health 40) looks like it sets an entity's health while
+	// changing nothing the engine reads — the entity still dies at the default.
+	// Two fields called health, one of them decorative, is a trap.
+	k.Define("set-health", func(a []esk.Value) (esk.Value, error) {
+		e, err := handle(a[0], "set-health")
+		if err != nil {
+			return esk.Nil, err
+		}
+		if len(a) != 2 || a[1].Kind != esk.KindNumber {
+			return esk.Nil, fmt.Errorf("want (set-health self amount)")
+		}
+		e.health = a[1].Num
+		return esk.Nil, nil
+	})
+
 	k.Define("health", func(a []esk.Value) (esk.Value, error) {
 		e, err := handle(a[0], "health")
 		if err != nil {
